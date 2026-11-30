@@ -215,36 +215,36 @@ namespace VSEvolutionHelper.UI
             var hints = EvolutionLogic.HintsFor(idx, offered, held, availability);
             foreach (var hint in hints.Take(6))
             {
+                // Same formula as everywhere else: [this choice] + [other ingredients] = [result].
                 var row = new HintRowVM();
-                var result = new ChipVM { Text = hint.View.Name, Weight = FontWeights.SemiBold, ItemId = hint.View.Recipe.Result, Icon = IconStore.For(hint.View.Recipe.Result) };
-                if (hint.Ready)
+                if (hint.Ready) { row.Lead = "Ready"; row.LeadBrush = Palette.Gold; }
+                else if (hint.Completes) { row.Lead = "Max"; row.LeadBrush = Palette.Gold; }
+                else row.Lead = "Toward";
+
+                var self = hint.Offered.State == PartState.Missing
+                    ? new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, Icon = IconStore.For(hint.Offered.Id) }
+                    : Part(hint.Offered, live: true);
+                self.Width = ChipWidth;
+                self.ToolTip = hint.Offered.Name + ": this choice";
+                row.Chips.Add(self);
+                foreach (var p in hint.Others)
                 {
-                    row.Lead = "Ready";
-                    row.LeadBrush = Palette.Gold;
-                    result.Brush = Palette.Gold;
-                    row.Chips.Add(result);
-                    row.Chips.Add(ChipVM.Plain("evolves at the next chest"));
-                    vm.BorderBrush = Palette.Gold;
+                    row.Chips.Add(ChipVM.Plain("+"));
+                    var chip = Part(p, live: true);
+                    chip.Width = ChipWidth;
+                    row.Chips.Add(chip);
                 }
-                else if (hint.Completes)
+                row.Chips.Add(ChipVM.Plain("="));
+                bool completes = hint.Completes;
+                row.Chips.Add(new ChipVM
                 {
-                    row.Lead = "Max";
-                    row.LeadBrush = Palette.Gold;
-                    foreach (var p in hint.StillLeveling)
-                        row.Chips.Add(new ChipVM { Text = p.MaxLevel > 1 ? $"{p.Name} to Lv {p.MaxLevel}" : p.Name, Brush = Palette.Yellow, ItemId = p.Id, Icon = IconStore.For(p.Id) });
-                    row.Chips.Add(ChipVM.Plain("→"));
-                    result.Brush = Palette.Gold;
-                    row.Chips.Add(result);
-                    vm.BorderBrush = Palette.Gold;
-                }
-                else
-                {
-                    row.Lead = "Toward";
-                    row.Chips.Add(new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, ToolTip = "This choice", Icon = IconStore.For(hint.Offered.Id) });
-                    row.Chips.AddRange(hint.Others.Select(p => Part(p, live: true)));
-                    row.Chips.Add(ChipVM.Plain("→"));
-                    row.Chips.Add(result);
-                }
+                    Text = hint.View.Name, ItemId = hint.View.Recipe.Result, Icon = IconStore.For(hint.View.Recipe.Result),
+                    Width = ChipWidth, Weight = FontWeights.SemiBold, Brush = completes ? Palette.Gold : Palette.Text,
+                    ToolTip = hint.Ready ? "Evolves at the next chest"
+                        : completes ? "You'll have every ingredient; max " + string.Join(", ", hint.StillLeveling.Select(x => x.Name)) + " to evolve"
+                        : hint.View.Name,
+                });
+                if (completes) vm.BorderBrush = Palette.Gold;
                 vm.Hints.Add(row);
             }
             if (hints.Count > 6) vm.Hints.Add(new HintRowVM { Lead = "", Chips = { ChipVM.Plain($"+{hints.Count - 6} more") } });
