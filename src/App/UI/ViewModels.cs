@@ -71,6 +71,8 @@ namespace VSEvolutionHelper.UI
         public Brush Background { get; set; } = Palette.ChipBackground;
         public Thickness BorderThickness { get; set; } = new Thickness(1);
         public ImageSource Icon { get; set; }
+        /// <summary>Fixed width for item chips in formulas (NaN = fit the text).</summary>
+        public double Width { get; set; } = double.NaN;
 
         /// <summary>Unboxed text between chips, e.g. an arrow.</summary>
         public static ChipVM Plain(string text, Brush brush = null) =>
@@ -89,6 +91,8 @@ namespace VSEvolutionHelper.UI
         public Visibility SubtitleVisibility => string.IsNullOrEmpty(Subtitle) ? Visibility.Collapsed : Visibility.Visible;
         public List<ChipVM> Chips { get; set; } = new List<ChipVM>();
         public double Opacity { get; set; } = 1;
+        public double CardWidth { get; set; } = double.NaN;
+        public Visibility HeaderVisibility => Badge == null && string.IsNullOrEmpty(Subtitle) ? Visibility.Collapsed : Visibility.Visible;
     }
 
     internal sealed class HintRowVM
@@ -150,6 +154,10 @@ namespace VSEvolutionHelper.UI
             return chip;
         }
 
+        public const double ChipWidth = 150;
+        public const double FormulaCardWidth = 570;
+
+        /// <summary>A recipe as a formula: ingredients + ... = result, all as same-width chips.</summary>
         public static RecipeRowVM Recipe(RecipeView v, bool live, bool showMeta, bool clickable = false)
         {
             var row = new RecipeRowVM
@@ -157,8 +165,24 @@ namespace VSEvolutionHelper.UI
                 Icon = IconStore.For(v.Recipe.Result),
                 Title = v.Name,
                 Subtitle = showMeta ? $"{v.Kind} · {Groups.Name(v.Group)}" : null,
-                Chips = v.Parts.Select(p => Part(p, live, clickable)).ToList(),
+                CardWidth = showMeta ? FormulaCardWidth : double.NaN,
             };
+            for (int i = 0; i < v.Parts.Count; i++)
+            {
+                if (i > 0) row.Chips.Add(ChipVM.Plain("+"));
+                var chip = Part(v.Parts[i], live, clickable);
+                chip.Width = ChipWidth;
+                if (chip.ToolTip == null) chip.ToolTip = chip.Text;
+                row.Chips.Add(chip);
+            }
+            row.Chips.Add(ChipVM.Plain("="));
+            row.Chips.Add(new ChipVM
+            {
+                Text = v.Name, ItemId = v.Recipe.Result, Icon = row.Icon, Width = ChipWidth, Weight = FontWeights.SemiBold,
+                Brush = live && v.Ready ? Palette.Gold : Palette.Text, Cursor = clickable ? Cursors.Hand : null,
+                ToolTip = v.Name + " (" + v.Kind.ToLowerInvariant() + ")",
+            });
+
             if (live && v.Completed)
             {
                 row.Badge = "HAVE IT";
@@ -174,7 +198,6 @@ namespace VSEvolutionHelper.UI
             else if (live && v.Ready)
             {
                 row.Badge = "READY";
-                row.TitleBrush = Palette.Gold;
             }
             return row;
         }

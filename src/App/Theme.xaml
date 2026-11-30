@@ -248,31 +248,28 @@
     <!-- Data templates (view models: UI/ViewModels.cs) -->
     <DataTemplate x:Key="ChipTemplate">
         <Border Background="{Binding Background}" BorderBrush="{Binding Brush}" BorderThickness="{Binding BorderThickness}" CornerRadius="3"
-                Padding="4,1,6,1" Margin="0,2,6,2" ToolTip="{Binding ToolTip}" Cursor="{Binding Cursor}">
-            <StackPanel Orientation="Horizontal">
-                <Image Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
-                <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" VerticalAlignment="Center" />
-            </StackPanel>
+                Padding="4,1,6,1" Margin="0,2,6,2" ToolTip="{Binding ToolTip}" Cursor="{Binding Cursor}" Width="{Binding Width}">
+            <DockPanel>
+                <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
+                <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" VerticalAlignment="Center"
+                           TextTrimming="CharacterEllipsis" />
+            </DockPanel>
         </Border>
     </DataTemplate>
 
     <DataTemplate x:Key="RecipeRowTemplate">
-        <Border Style="{StaticResource Card}" Opacity="{Binding Opacity}">
+        <!-- A recipe as a formula: [Whip] + [Hollow Heart] = [Bloody Tear]. Fixed width in the Grimoire's columns. -->
+        <Border Style="{StaticResource Card}" Opacity="{Binding Opacity}" Width="{Binding CardWidth}" Margin="0,0,8,8" VerticalAlignment="Top">
             <StackPanel>
-                <DockPanel>
+                <DockPanel Visibility="{Binding HeaderVisibility}" Margin="0,0,0,2">
                     <Border DockPanel.Dock="Right" Visibility="{Binding BadgeVisibility}" Background="{Binding BadgeBrush}"
                             CornerRadius="3" Padding="6,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Badge}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
-                    <StackPanel Orientation="Horizontal">
-                        <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
-                        <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontWeight="SemiBold" FontSize="14"
-                                   TextWrapping="Wrap" VerticalAlignment="Center" />
-                    </StackPanel>
+                    <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" />
                 </DockPanel>
-                <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="11" Visibility="{Binding SubtitleVisibility}" />
                 <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ChipTemplate}"
-                              ItemsPanel="{StaticResource WrapPanelTemplate}" Margin="0,4,0,0" />
+                              ItemsPanel="{StaticResource WrapPanelTemplate}" />
             </StackPanel>
         </Border>
     </DataTemplate>

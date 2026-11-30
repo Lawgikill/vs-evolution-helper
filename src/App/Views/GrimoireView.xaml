@@ -23,6 +23,7 @@
             <StackPanel>
                 <TextBlock x:Name="Empty" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,8" />
                 <ItemsControl x:Name="List" ItemTemplate="{StaticResource RecipeRowTemplate}" Margin="0,0,0,14"
+                              ItemsPanel="{StaticResource WrapPanelTemplate}"
                               PreviewMouseLeftButtonUp="List_PreviewMouseLeftButtonUp" />
             </StackPanel>
         </ScrollViewer>
