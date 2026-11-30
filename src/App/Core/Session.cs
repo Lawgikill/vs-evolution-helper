@@ -27,8 +27,6 @@ namespace VSEvolutionHelper.Core
     {
         private readonly Dispatcher _ui;
         private string _heldSignature = "";
-        private bool _runSnapshotTaken;
-        private List<string> _knownAvailable; // the last run's store at its start + held (cached on disk)
 
         public CatalogIndex Index { get; private set; }
         public LiveState State { get; private set; }
@@ -45,8 +43,6 @@ namespace VSEvolutionHelper.Core
             _ui = ui;
             LoadCachedCatalog();
             UI.IconStore.Load();
-            try { if (File.Exists(Paths.AvailableCache)) _knownAvailable = Json.Parse<List<string>>(File.ReadAllText(Paths.AvailableCache)); }
-            catch (Exception ex) { Log.Warn("Could not read cached availability: " + ex.Message); }
         }
 
         /// <summary>
@@ -57,26 +53,10 @@ namespace VSEvolutionHelper.Core
         {
             if (Index == null) return EvolutionHelper.Shared.Availability.Everything;
             var state = State;
-            return InRun
-                ? EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), state.Pool, _knownAvailable)
-                : EvolutionHelper.Shared.Availability.FromUnlocks(Index, _knownAvailable);
-        }
-
-        /// <summary>
-        /// At the start of a run the game's store lists everything that can show up (unlocked, not sealed, DLC content
-        /// on): remember it, plus what's held, as "unlocked" for the Grimoire when no run is going.
-        /// </summary>
-        private void SnapshotRun(LiveState state)
-        {
-            if (!state.InRun) { _runSnapshotTaken = false; return; }
-            if (_runSnapshotTaken || state.Pool == null || state.Pool.Count == 0) return;
-            _runSnapshotTaken = true;
-            var available = new HashSet<string>(state.Pool);
-            if (state.Held != null) available.UnionWith(state.Held.Select(h => h.Id));
-            _knownAvailable = available.ToList();
-            try { Paths.Ensure(); File.WriteAllText(Paths.AvailableCache, Json.Write(_knownAvailable)); }
-            catch (Exception ex) { Log.Warn("Could not cache availability: " + ex.Message); }
-            Log.Info($"Run started: {_knownAvailable.Count} items can show up");
+            if (!InRun) return EvolutionHelper.Shared.Availability.FromUnlocks(Index, Index.Catalog.Unlocked);
+            // Choices on the level-up screen can be taken even if the game holds them out of its store meanwhile.
+            var pool = state.Pool == null ? null : state.Pool.Concat(state.Offered ?? new List<string>());
+            return EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), pool, Index.Catalog.Unlocked);
         }
 
         private void LoadCachedCatalog()
@@ -129,7 +109,6 @@ namespace VSEvolutionHelper.Core
                     break;
                 case MessageTypes.State when msg.State != null:
                     State = msg.State;
-                    SnapshotRun(State);
                     change |= SessionChange.State;
                     var signature = State.InRun
                         ? string.Join(",", (State.Held ?? new System.Collections.Generic.List<HeldItem>()).Select(h => $"{h.Id}:{h.Level}:{h.IsMax}"))
@@ -147,7 +126,7 @@ namespace VSEvolutionHelper.Core
             {
                 if (Connected == connected) return;
                 Connected = connected;
-                if (!connected) { State = null; _heldSignature = ""; _runSnapshotTaken = false; }
+                if (!connected) { State = null; _heldSignature = ""; }
                 Changed?.Invoke(SessionChange.Connection | SessionChange.State | SessionChange.Held);
             }));
         }

@@ -20,6 +20,11 @@ namespace EvolutionHelper
             Hook(harmony, typeof(LevelUpItemUI), nameof(LevelUpItemUI.SetLimitBreakData), nameof(ForgetCard_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedData), nameof(DataChanged_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedDlcData), nameof(DataChanged_Postfix));
+            // Unlocks: the save being applied, and new unlocks during play.
+            Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.ApplyConfig), nameof(Options_Postfix));
+            Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.ApplyUnlocksToData), nameof(Options_Postfix));
+            Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.UnlockWeapon), nameof(Options_Postfix), new[] { typeof(WeaponType) });
+            Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.UnlockWeapon), nameof(Options_Postfix), new[] { typeof(WeaponType), typeof(PlayerOptionsData) });
         }
 
         private static void Hook(HarmonyLib.Harmony harmony, Type type, string method, string postfix, Type[] parameters = null)
@@ -50,6 +55,11 @@ namespace EvolutionHelper
         private static void DataChanged_Postfix(DataManager __instance)
         {
             try { CatalogBuilder.OnDataChanged(__instance); } catch { }
+        }
+
+        private static void Options_Postfix(PlayerOptions __instance)
+        {
+            try { Unlocks.OnOptions(__instance); } catch { }
         }
     }
 }

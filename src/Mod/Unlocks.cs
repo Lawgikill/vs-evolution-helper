@@ -1,43 +1,87 @@
 using System;
 using System.Collections.Generic;
+using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.Framework;
+using Il2CppVampireSurvivors.Objects;
 using MelonLoader;
 
 namespace EvolutionHelper
 {
     /// <summary>
-    /// What can still be offered in the current run: the game's level-up store, already filtered for unlocks, seals,
-    /// banishes, switched-off DLC content and character restrictions. (Outside a run the game has no complete
-    /// "unlocked" list: the save only records achievement unlocks, so the app remembers the last run's store instead.)
+    /// What the player can get.
+    /// Outside a run: the save's unlocked items (the same list the game's LevelUpFactory starts a run from), minus
+    /// sealed items and switched-off DLC content.
+    /// In a run: the factory's weighted store, i.e. exactly what IsAvailableAsLevelUpOption allows (unlocked, not
+    /// banished or sealed, allowed for this stage and character). The factory's other list, _weaponStore, holds every
+    /// item in the game and is not a pool.
     /// </summary>
     internal static class Unlocks
     {
+        private static PlayerOptions _options;
         private static bool _loggedPool;
 
-        /// <summary>The run's level-up store, or null if it can't be read.</summary>
+        /// <summary>From the PlayerOptions hooks: the save was applied or something got unlocked.</summary>
+        public static void OnOptions(PlayerOptions options)
+        {
+            if (options == null) return;
+            _options = options;
+            CatalogBuilder.MarkDirty();
+        }
+
+        /// <summary>Unlocked minus sealed (incl. DLC content switched off), or null if the save isn't available yet.</summary>
+        public static List<string> Unlocked()
+        {
+            try
+            {
+                var options = _options ?? GM.Core?.PlayerOptions;
+                var config = options?.Config;
+                var unlocked = config?.UnlockedWeapons;
+                if (unlocked == null || unlocked.Count == 0) return null;
+
+                var excluded = new HashSet<WeaponType>();
+                void Exclude(Il2CppSystem.Collections.Generic.List<WeaponType> l)
+                {
+                    if (l != null) for (int i = 0; i < l.Count; i++) excluded.Add(l[i]);
+                }
+                Exclude(config.SealedWeapons);
+                Exclude(config.ContentGroupSealedWeapons);
+
+                var result = new List<string>(unlocked.Count);
+                for (int i = 0; i < unlocked.Count; i++)
+                    if (!excluded.Contains(unlocked[i])) result.Add(unlocked[i].ToString());
+                return result;
+            }
+            catch (Exception ex)
+            {
+                MelonLogger.Warning("Couldn't read unlocks: " + ex.Message);
+                return null;
+            }
+        }
+
+        /// <summary>What can still be offered in this run (distinct ids), or null if it can't be read.</summary>
         public static List<string> Pool()
         {
             try
             {
-                var store = LevelUpFactory._weaponStore;
+                var store = LevelUpFactory._weightedStore;
                 if (store == null) return null;
-                var result = new List<string>(store.Count);
-                int guard = store.Count + 1;
-                for (var node = store.First; node != null && guard-- > 0; node = node.Next)
-                    result.Add(node.Value.ToString());
+                var seen = new HashSet<WeaponType>();
+                var result = new List<string>();
+                for (int i = 0; i < store.Count; i++)
+                    if (seen.Add(store[i].Weapon)) result.Add(store[i].Weapon.ToString());
                 if (!_loggedPool)
                 {
                     _loggedPool = true;
                     var idx = CatalogBuilder.Index;
                     int passives = 0;
                     if (idx != null) foreach (var id in result) if (idx.IsPassive(id)) passives++;
-                    MelonLogger.Msg($"Run store: {result.Count} items ({passives} passives)");
+                    MelonLogger.Msg($"Run pool: {result.Count} items can be offered ({passives} passives)");
                 }
                 return result;
             }
             catch (Exception ex)
             {
-                MelonLogger.Warning("Couldn't read the run's item store: " + ex.Message);
+                MelonLogger.Warning("Couldn't read the run's item pool: " + ex.Message);
                 return null;
             }
         }

@@ -55,7 +55,10 @@ namespace EvolutionHelper.Shared
         public string GameVersion { get; set; }
         public List<ItemInfo> Items { get; set; } = new List<ItemInfo>();
         public List<RecipeInfo> Recipes { get; set; } = new List<RecipeInfo>();
-        /// <summary>Reserved: items known to be obtainable outside a run (the app currently derives this from runs).</summary>
+        /// <summary>
+        /// Items unlocked in the save and not sealed (incl. DLC content switched off), or null if unknown: what decides
+        /// whether an evolution can be made at all, outside a run.
+        /// </summary>
         public List<string> Unlocked { get; set; }
         /// <summary>Changes whenever the mod writes a new icon export (see IconFiles).</summary>
         public string IconsVersion { get; set; }
@@ -107,8 +110,8 @@ namespace EvolutionHelper.Shared
         /// <summary>Weapon/passive ids currently offered on the level-up screen, in card order.</summary>
         public List<string> Offered { get; set; } = new List<string>();
         /// <summary>
-        /// Items that can still be offered this run (the game's level-up store: unlocked, not banished, not sealed,
-        /// allowed for this character), or null if unknown.
+        /// Items that can be offered this run (the game's weighted level-up store: unlocked, not banished or sealed,
+        /// allowed for this stage and character), or null if unknown.
         /// </summary>
         public List<string> Pool { get; set; }
     }

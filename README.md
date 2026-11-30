@@ -12,9 +12,11 @@
   - `Max Whip to Level 8 -> Bloody Tear`: you'll have every ingredient, so only that leveling is left.
   - `Ready to evolve -> Bloody Tear`: everything's in place; the next chest evolves it.
   - `Empty Tome + Globus -> Nitesco`: what's still missing (red), what you have (green) and what needs levels (yellow).
+  - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character).
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
-  - **Grimoire**: every evolution and union in the game, searchable and filterable by DLC. Click an item to see everything it's part of.
+  - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
+  - The game's own item icons throughout.
   - **Setup**: one button to install, update, disable or remove the mod.
 
 Colours used everywhere: **green** = you have it, **yellow** = you have it but it needs more levels (e.g. `Whip 5/8`), **red** = you're missing it, **gold** = ready to evolve (open a chest).

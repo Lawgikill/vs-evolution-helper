@@ -14,8 +14,6 @@ namespace VSEvolutionHelper.Core
 
         public static string Settings => Path.Combine(DataDir, "settings.json");
         public static string CatalogCache => Path.Combine(DataDir, "catalog.json");
-        /// <summary>What the last run could offer at its start (+ what was held): "unlocked" for the Grimoire.</summary>
-        public static string AvailableCache => Path.Combine(DataDir, "available.json");
         public static string LogFile => Path.Combine(DataDir, "app.log");
         public static string Downloads => Path.Combine(DataDir, "downloads");
 

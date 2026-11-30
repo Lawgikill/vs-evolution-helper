@@ -136,10 +136,12 @@ namespace EvolutionHelper
                 var data = new Dictionary<string, WeaponData>();
                 foreach (var (type, d) in level1) data[type.ToString()] = d;
                 _data = data;
+                catalog.Unlocked = Unlocks.Unlocked();
                 catalog.IconsVersion = IconExporter.Export(catalog);
                 Index = new CatalogIndex(catalog);
                 Version++;
-                MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes.");
+                MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes, " +
+                                (catalog.Unlocked == null ? "unlocks not read yet." : $"{catalog.Unlocked.Count} unlocked."));
                 if (!_dumped) { _dumped = true; Dump(Index); }
             }
             catch (Exception ex)

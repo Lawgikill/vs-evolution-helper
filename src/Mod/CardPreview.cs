@@ -199,7 +199,7 @@ namespace EvolutionHelper
                 if (desc != null)
                 {
                     desc.text = description;
-                    Pending.Add((desc, RichText.CardLines(idx, id, held)));
+                    Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held))));
                 }
             }
             holder.SetActive(true);
@@ -241,7 +241,7 @@ namespace EvolutionHelper
                 card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
                 Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
                 var desc = Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, TextHeight), TextSize, true);
-                Pending.Add((desc, RichText.CardLines(idx, id, held)));
+                Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held))));
                 y -= 190f;
             }
             MelonLogger.Msg("Card preview: game card prefab not loaded, using look-alike cards");
