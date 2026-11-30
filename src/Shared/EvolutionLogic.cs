@@ -40,12 +40,16 @@ namespace EvolutionHelper.Shared
     public sealed class OptionHint
     {
         public RecipeView View { get; set; }
+        /// <summary>The offered item, as an ingredient of this recipe.</summary>
+        public Part Offered { get; set; }
         /// <summary>Taking the option means you hold every ingredient.</summary>
         public bool Completes { get; set; }
         /// <summary>The other ingredients and their state.</summary>
         public List<Part> Others { get; set; } = new List<Part>();
-        /// <summary>When it completes: ingredients that will still need levels afterwards.</summary>
-        public List<string> StillLeveling { get; set; } = new List<string>();
+        /// <summary>When it completes: ingredients that will still need levels afterwards (MaxLevel = the level to reach).</summary>
+        public List<Part> StillLeveling { get; set; } = new List<Part>();
+        /// <summary>Completes, and nothing needs more levels: the next chest evolves it.</summary>
+        public bool Ready => Completes && StillLeveling.Count == 0;
         public int Score { get; set; }
     }
 
@@ -189,31 +193,40 @@ namespace EvolutionHelper.Shared
                 .ToList();
         }
 
-        /// <summary>What taking <paramref name="offered"/> does for each recipe it feeds into. Best first.</summary>
+        /// <summary>
+        /// What taking <paramref name="offered"/> does for each recipe it moves forward. Best first.
+        /// A new item adds an ingredient. Another level of an item you already hold only counts when the recipe
+        /// needs that item at max level and it isn't there yet; otherwise the pick changes nothing for that recipe.
+        /// </summary>
         public static List<OptionHint> HintsFor(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held)
         {
             held = held ?? NoneHeld;
             var completed = CompletedResults(idx, held);
+            bool alreadyHeld = held.TryGetValue(offered, out var current);
             var hints = new List<OptionHint>();
             foreach (var r in idx.RecipesUsing(offered))
             {
                 if (completed.Contains(r.Result)) continue;
+                bool needsMax = r.NeedMax.Contains(offered);
+                if (alreadyHeld && !(needsMax && !current.IsMax)) continue; // this pick doesn't advance it
+
                 var view = Evaluate(idx, r, held, completed);
+                var self = view.Parts.First(p => p.Id == offered);
                 var others = view.Parts.Where(p => p.Id != offered).ToList();
                 int othersOwned = others.Count(p => p.State != PartState.Missing);
                 bool completes = othersOwned == others.Count;
 
-                var still = new List<string>();
+                var still = new List<Part>();
                 if (completes)
                 {
-                    var self = view.Parts.First(p => p.Id == offered);
-                    if (self.NeedsMax && !MaxAfterTaking(idx, offered, held)) still.Add(self.Name);
-                    still.AddRange(others.Where(p => p.State == PartState.NeedsLevels).Select(p => p.Name));
+                    if (self.NeedsMax && !MaxAfterTaking(idx, offered, held)) still.Add(self);
+                    still.AddRange(others.Where(p => p.State == PartState.NeedsLevels));
                 }
 
                 hints.Add(new OptionHint
                 {
                     View = view,
+                    Offered = self,
                     Completes = completes,
                     Others = others,
                     StillLeveling = still,

@@ -93,6 +93,9 @@ namespace VSEvolutionHelper.Views
                 : _app.UpdateError != null ? "Couldn't check for updates: " + _app.UpdateError : "Checking for updates…";
             CheckButton.IsEnabled = !busy;
             SilentUpdates.IsChecked = _app.Settings.SilentUpdates;
+            LaunchWithGame.IsChecked = _app.Settings.LaunchWithGame;
+            CloseWithGame.IsChecked = _app.Settings.CloseWithGame;
+            CloseWithGame.IsEnabled = _app.Settings.LaunchWithGame;
         }
 
         private async void Install_Click(object sender, RoutedEventArgs e)
@@ -131,6 +134,19 @@ namespace VSEvolutionHelper.Views
         private void OpenFolder_Click(object sender, RoutedEventArgs e) => Open(_app.Status.GameDir);
         private async void Check_Click(object sender, RoutedEventArgs e) => await _app.CheckForUpdatesAsync(automatic: false);
         private void ReleasePage_Click(object sender, RoutedEventArgs e) => Open(Updater.ReleasesPage);
+
+        private void LaunchWithGame_Click(object sender, RoutedEventArgs e)
+        {
+            _app.Settings.LaunchWithGame = LaunchWithGame.IsChecked == true;
+            _app.Settings.Save();
+            Render();
+        }
+
+        private void CloseWithGame_Click(object sender, RoutedEventArgs e)
+        {
+            _app.Settings.CloseWithGame = CloseWithGame.IsChecked == true;
+            _app.Settings.Save();
+        }
 
         private void SilentUpdates_Click(object sender, RoutedEventArgs e)
         {

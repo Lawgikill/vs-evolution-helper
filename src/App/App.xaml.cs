@@ -39,21 +39,24 @@ namespace VSEvolutionHelper
             // Screenshot runs (testing) may run next to the real app; everything else is single-instance.
             if (args.SnapshotDir == null && !AcquireSingleInstance(args.Updated))
             {
-                ActivateOtherInstance();
+                if (!GameLocator.IsRunning()) ActivateOtherInstance(); // don't pull focus away from the game
                 Shutdown();
                 return;
             }
             Updater.CleanupAfterUpdate();
-            Log.Info($"Started VS Evolution Helper {BuildInfo.Version}");
+            // Started alongside a running game (normally by the mod): open quietly and close again with the game.
+            bool withGame = GameLocator.IsRunning();
+            Log.Info($"Started VS Evolution Helper {BuildInfo.Version}" + (withGame ? " (game already running)" : ""));
 
             var settings = Settings.Load();
             if (args.GameDir != null) settings.GamePathOverride = args.GameDir;
+            if (args.SnapshotDir == null) RememberLocation(settings);
             var session = new Session(Dispatcher);
-            var controller = new AppController(settings, session);
+            var controller = new AppController(settings, session) { OpenedWithGame = withGame };
             if (args.CheckEverySeconds.HasValue) controller.UpdateInterval = TimeSpan.FromSeconds(args.CheckEverySeconds.Value);
             if (args.Updated) controller.SetBanner($"Updated to version {BuildInfo.Version}.");
 
-            var window = new MainWindow(controller);
+            var window = new MainWindow(controller) { ShowActivated = !withGame }; // never pull focus away from the game
             MainWindow = window;
             window.Show();
 
@@ -77,6 +80,28 @@ namespace VSEvolutionHelper
             _mutex?.Dispose();
             base.OnExit(e);
         }
+
+        /// <summary>
+        /// Records where this exe lives so the mod can open it when the game starts, and clears Windows'
+        /// "downloaded from the internet" mark on it, which would otherwise prompt every time it's opened that way.
+        /// </summary>
+        private static void RememberLocation(Settings settings)
+        {
+            try
+            {
+                var exe = Process.GetCurrentProcess().MainModule.FileName;
+                DeleteFile(exe + ":Zone.Identifier");
+                if (!string.Equals(settings.ExePath, exe, StringComparison.OrdinalIgnoreCase))
+                {
+                    settings.ExePath = exe;
+                    settings.Save();
+                }
+            }
+            catch (Exception ex) { Log.Warn("Couldn't record the app's location: " + ex.Message); }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool DeleteFile(string path);
 
         private bool AcquireSingleInstance(bool afterUpdate)
         {

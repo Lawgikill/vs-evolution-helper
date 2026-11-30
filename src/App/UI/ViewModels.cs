@@ -16,6 +16,8 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush Green = Make(0x6B, 0xE3, 0x6B);
         public static readonly Brush Yellow = Make(0xF2, 0xE3, 0x5C);
         public static readonly Brush Red = Make(0xFF, 0x6B, 0x6B);
+        public static readonly Brush ChipBackground = Make(0x29, 0x29, 0x34);
+        public static readonly Brush Transparent = Brushes.Transparent;
 
         private static Brush Make(byte r, byte g, byte b)
         {
@@ -66,6 +68,12 @@ namespace VSEvolutionHelper.UI
         public string ToolTip { get; set; }
         public string ItemId { get; set; }
         public Cursor Cursor { get; set; }
+        public Brush Background { get; set; } = Palette.ChipBackground;
+        public Thickness BorderThickness { get; set; } = new Thickness(1);
+
+        /// <summary>Unboxed text between chips, e.g. an arrow.</summary>
+        public static ChipVM Plain(string text, Brush brush = null) =>
+            new ChipVM { Text = text, Brush = brush ?? Palette.Muted, Background = Palette.Transparent, BorderThickness = new Thickness(0) };
     }
 
     internal sealed class RecipeRowVM
@@ -154,35 +162,54 @@ namespace VSEvolutionHelper.UI
             return row;
         }
 
-        /// <summary>One option on the level-up screen and what it does for your evolutions.</summary>
+        /// <summary>
+        /// One option on the level-up screen and what it does for your evolutions, matching the in-game card hints:
+        /// "Ready", "Max Whip to Lv 8 → Bloody Tear", or "Empty Tome + Globus → Nitesco".
+        /// </summary>
         public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held)
         {
             var vm = new OptionVM { Title = idx.NameOf(offered) };
-            vm.Subtitle = held.TryGetValue(offered, out var h) ? $"Lv {h.Level} → {h.Level + 1}" : "New";
+            bool alreadyHeld = held.TryGetValue(offered, out var h);
+            vm.Subtitle = alreadyHeld ? $"Lv {h.Level} → {h.Level + 1}" : "New";
 
             var hints = EvolutionLogic.HintsFor(idx, offered, held);
             foreach (var hint in hints.Take(6))
             {
                 var row = new HintRowVM();
-                if (hint.Completes)
+                var result = new ChipVM { Text = hint.View.Name, Weight = FontWeights.SemiBold, ItemId = hint.View.Recipe.Result };
+                if (hint.Ready)
                 {
-                    row.Lead = "Completes";
+                    row.Lead = "Ready";
                     row.LeadBrush = Palette.Gold;
-                    row.Chips.Add(new ChipVM { Text = hint.View.Name, Brush = Palette.Gold, Weight = FontWeights.SemiBold });
-                    if (hint.StillLeveling.Count > 0)
-                        row.Chips.Add(new ChipVM { Text = "then max " + string.Join(", ", hint.StillLeveling), Brush = Palette.Muted });
+                    result.Brush = Palette.Gold;
+                    row.Chips.Add(result);
+                    row.Chips.Add(ChipVM.Plain("evolves at the next chest"));
+                    vm.BorderBrush = Palette.Gold;
+                }
+                else if (hint.Completes)
+                {
+                    row.Lead = "Max";
+                    row.LeadBrush = Palette.Gold;
+                    foreach (var p in hint.StillLeveling)
+                        row.Chips.Add(new ChipVM { Text = p.MaxLevel > 1 ? $"{p.Name} to Lv {p.MaxLevel}" : p.Name, Brush = Palette.Yellow, ItemId = p.Id });
+                    row.Chips.Add(ChipVM.Plain("→"));
+                    result.Brush = Palette.Gold;
+                    row.Chips.Add(result);
                     vm.BorderBrush = Palette.Gold;
                 }
                 else
                 {
                     row.Lead = "Toward";
-                    row.Chips.Add(new ChipVM { Text = hint.View.Name, Weight = FontWeights.SemiBold, ToolTip = "Evolution" });
+                    row.Chips.Add(new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, ToolTip = "This choice" });
                     row.Chips.AddRange(hint.Others.Select(p => Part(p, live: true)));
+                    row.Chips.Add(ChipVM.Plain("→"));
+                    row.Chips.Add(result);
                 }
                 vm.Hints.Add(row);
             }
-            if (hints.Count > 6) vm.Hints.Add(new HintRowVM { Lead = "", Chips = { new ChipVM { Text = $"+{hints.Count - 6} more", Brush = Palette.Muted } } });
-            if (hints.Count == 0) vm.Empty = "Not part of an evolution you can still make.";
+            if (hints.Count > 6) vm.Hints.Add(new HintRowVM { Lead = "", Chips = { ChipVM.Plain($"+{hints.Count - 6} more") } });
+            if (hints.Count == 0)
+                vm.Empty = alreadyHeld ? "Another level doesn't move any evolution forward." : "Not part of an evolution you can still make.";
             return vm;
         }
 

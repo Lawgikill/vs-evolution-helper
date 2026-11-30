@@ -44,6 +44,10 @@
                         <Button x:Name="CheckButton" Content="Check for updates" Click="Check_Click" Margin="0,0,8,6" />
                         <Button Content="Release page" Click="ReleasePage_Click" Margin="0,0,8,6" />
                     </WrapPanel>
+                    <CheckBox x:Name="LaunchWithGame" Content="Open this app when Vampire Survivors starts" Margin="0,6,0,0" Click="LaunchWithGame_Click"
+                              ToolTip="However you start the game (Steam, desktop shortcut…), the mod opens this window next to it" />
+                    <CheckBox x:Name="CloseWithGame" Content="…and close it again when the game closes" Margin="24,6,0,0" Click="CloseWithGame_Click"
+                              ToolTip="Only when the app was opened together with the game" />
                     <CheckBox x:Name="SilentUpdates" Content="Install updates without asking" Margin="0,6,0,0" Click="SilentUpdates_Click"
                               ToolTip="Otherwise a popup shows what's new and lets you choose when to update" />
                 </StackPanel>

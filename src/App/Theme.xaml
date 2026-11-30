@@ -235,7 +235,7 @@
 
     <!-- Data templates (view models: UI/Vm.cs) -->
     <DataTemplate x:Key="ChipTemplate">
-        <Border Background="{StaticResource Panel2}" BorderBrush="{Binding Brush}" BorderThickness="1" CornerRadius="3"
+        <Border Background="{Binding Background}" BorderBrush="{Binding Brush}" BorderThickness="{Binding BorderThickness}" CornerRadius="3"
                 Padding="6,1" Margin="0,2,6,2" ToolTip="{Binding ToolTip}" Cursor="{Binding Cursor}">
             <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" />
         </Border>

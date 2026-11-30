@@ -16,6 +16,8 @@ namespace EvolutionHelper
         internal static MelonPreferences_Entry<bool> ShowOverlay;
         internal static MelonPreferences_Entry<bool> HideOverlayWithCompanion;
         internal static MelonPreferences_Entry<bool> AnnotateCards;
+        internal static MelonPreferences_Entry<int> CardLines;
+        internal static MelonPreferences_Entry<bool> ShowIcons;
         internal static MelonPreferences_Entry<KeyCode> ToggleKey;
         internal static MelonPreferences_Entry<float> OverlayX;
         internal static MelonPreferences_Entry<float> OverlayY;
@@ -43,6 +45,8 @@ namespace EvolutionHelper
             ShowOverlay = cat.CreateEntry("ShowOverlay", true, "Show the in-game evolution overlay during runs");
             HideOverlayWithCompanion = cat.CreateEntry("HideOverlayWithCompanion", true, "Hide the in-game overlay while the companion app is connected");
             AnnotateCards = cat.CreateEntry("AnnotateCards", true, "Add evolution hints to level-up options");
+            CardLines = cat.CreateEntry("CardLines", 2, "Hint lines per level-up option (more are summarised as '+N more')");
+            ShowIcons = cat.CreateEntry("ShowIcons", true, "Show item icons in the hints");
             ToggleKey = cat.CreateEntry("ToggleKey", KeyCode.F8, "Key that shows/hides the in-game overlay");
             OverlayX = cat.CreateEntry("OverlayX", 12f, "Overlay left edge, in pixels");
             OverlayY = cat.CreateEntry("OverlayY", 160f, "Overlay top edge, in pixels");
@@ -51,6 +55,7 @@ namespace EvolutionHelper
 
             Patches.Apply(HarmonyInstance);
             Bridge.Start(BuildInfo.Version);
+            CompanionLauncher.TryStart();
             LoggerInstance.Msg($"Loaded v{BuildInfo.Version}. Overlay toggle key: {ToggleKey.Value}");
         }
 
@@ -61,6 +66,7 @@ namespace EvolutionHelper
             try
             {
                 CatalogBuilder.Tick();
+                CardPreview.Tick();
                 var idx = CatalogBuilder.Index;
                 if (idx != null && CatalogBuilder.Version != _publishedCatalog)
                 {

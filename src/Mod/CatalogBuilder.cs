@@ -32,6 +32,11 @@ namespace EvolutionHelper
         /// <summary>Bumped every time <see cref="Index"/> is rebuilt.</summary>
         public static int Version { get; private set; }
 
+        private static Dictionary<string, WeaponData> _data = new();
+
+        /// <summary>The game's level-1 data for an item id (e.g. for its icon), or null.</summary>
+        public static WeaponData DataFor(string id) => id != null && _data.TryGetValue(id, out var d) ? d : null;
+
         /// <summary>Called from the DataManager hooks whenever the game (re)builds its data, e.g. after loading a DLC.</summary>
         public static void OnDataChanged(DataManager dm)
         {
@@ -121,6 +126,9 @@ namespace EvolutionHelper
                     .OrderBy(r => names[r.Result], StringComparer.OrdinalIgnoreCase)
                     .ToList();
 
+                var data = new Dictionary<string, WeaponData>();
+                foreach (var (type, d) in level1) data[type.ToString()] = d;
+                _data = data;
                 Index = new CatalogIndex(catalog);
                 Version++;
                 MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes.");

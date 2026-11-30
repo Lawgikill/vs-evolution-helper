@@ -30,6 +30,9 @@ namespace VSEvolutionHelper.Core
 
         public DateTime? LastChecked { get; private set; }
 
+        /// <summary>The game was already running when the app started (normally: the mod opened the app).</summary>
+        public bool OpenedWithGame { get; set; }
+
         /// <summary>Short message for the banner under the header (null = hidden).</summary>
         public string Banner { get; private set; }
         /// <summary>The banner is about an available update (it shows an "Update…" button).</summary>
@@ -94,11 +97,19 @@ namespace VSEvolutionHelper.Core
         {
             bool wasRunning = Status.GameRunning;
             if (!Busy) RefreshStatus();
-            // A deferred update installs as soon as the game closes.
-            if (wasRunning && !Status.GameRunning && _updatePending)
+            if (!wasRunning || Status.GameRunning) return;
+
+            // The game just closed. A deferred update installs now (an app update restarts the app).
+            if (_updatePending)
             {
                 _updatePending = false;
                 await ApplyUpdateAsync();
+            }
+            // If the app came up with the game, it goes away with it.
+            if (OpenedWithGame && Settings.CloseWithGame && !_updatePending && !Busy)
+            {
+                Log.Info("The game closed; closing too (opened with the game)");
+                Application.Current.MainWindow?.Close();
             }
         }
 

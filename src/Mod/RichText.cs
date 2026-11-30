@@ -44,29 +44,47 @@ namespace EvolutionHelper
             return lines;
         }
 
-        /// <summary>Short hint for a level-up option, or null if it feeds no evolution.</summary>
-        public static string CardHint(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, int maxLines)
-        {
-            if (idx == null) return null;
-            var hints = EvolutionLogic.HintsFor(idx, offered, held);
-            if (hints.Count == 0) return null;
+        // Level-up cards have a light grey background with dark text, so they get darker shades than the overlay.
+        public const string CardGold = "#7A4800";
+        public const string CardGreen = "#17631A";
+        public const string CardYellow = "#7A5F00";
+        public const string CardRed = "#A01818";
+        public const string CardGrey = "#33333C";
 
+        /// <summary>
+        /// One line per evolution this level-up choice moves forward, best first:
+        ///   Ready to evolve -> Bloody Tear
+        ///   Max Whip to Level 8 -> Bloody Tear
+        ///   Empty Tome + Globus -> Nitesco          (other ingredients coloured: have / needs levels / missing)
+        /// </summary>
+        public static List<string> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held)
+        {
             var lines = new List<string>();
-            foreach (var h in hints.Take(maxLines))
+            if (idx == null) return lines;
+            foreach (var h in EvolutionLogic.HintsFor(idx, offered, held))
             {
-                if (h.Completes)
+                var result = h.View.Name + IconAtlas.Tag(h.View.Recipe.Result);
+                if (h.Ready)
                 {
-                    var line = $"<color={Gold}>>> Completes {h.View.Name}</color>";
-                    if (h.StillLeveling.Count > 0) line += $" <color={Grey}>(max {string.Join(", ", h.StillLeveling)})</color>";
-                    lines.Add(line);
+                    lines.Add($"<color={CardGold}>Ready to evolve -> {result}</color>");
+                }
+                else if (h.Completes)
+                {
+                    var maxes = string.Join(", ", h.StillLeveling.Select(p =>
+                        p.Name + IconAtlas.Tag(p.Id) + (p.MaxLevel > 1 ? $" to Level {p.MaxLevel}" : "")));
+                    lines.Add($"<color={CardGold}>Max {maxes} -> {result}</color>");
                 }
                 else
                 {
-                    lines.Add($"-> {h.View.Name}: {string.Join(" + ", h.Others.Select(Part))}");
+                    var parts = new List<string> { h.Offered.Name + IconAtlas.Tag(h.Offered.Id) };
+                    parts.AddRange(h.Others.Select(p => $"<color={CardColor(p.State)}>{p.Name}</color>{IconAtlas.Tag(p.Id)}"));
+                    lines.Add($"{string.Join(" + ", parts)} -> {result}");
                 }
             }
-            if (hints.Count > maxLines) lines.Add($"<color={Grey}>+{hints.Count - maxLines} more</color>");
-            return string.Join("\n", lines);
+            return lines;
         }
+
+        private static string CardColor(PartState state) =>
+            state == PartState.Done ? CardGreen : state == PartState.NeedsLevels ? CardYellow : CardRed;
     }
 }

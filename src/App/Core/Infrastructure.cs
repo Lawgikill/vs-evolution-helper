@@ -72,6 +72,12 @@ namespace VSEvolutionHelper.Core
         public string GamePathOverride { get; set; }
         /// <summary>Install updates as soon as they are found, without the popup.</summary>
         public bool SilentUpdates { get; set; }
+        /// <summary>Where this exe lives; the mod reads it to open the app when the game starts.</summary>
+        public string ExePath { get; set; }
+        /// <summary>The mod opens this app when the game starts (read by the mod, see CompanionLauncher).</summary>
+        public bool LaunchWithGame { get; set; } = true;
+        /// <summary>If the app opened with the game, close it again when the game closes.</summary>
+        public bool CloseWithGame { get; set; } = true;
         /// <summary>Unused since 0.3.0 (updates are announced with a popup); kept so older settings files load.</summary>
         public bool AutoUpdate { get; set; } = true;
         public bool AlwaysOnTop { get; set; }
