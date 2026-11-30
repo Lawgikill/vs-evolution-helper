@@ -96,8 +96,5 @@ namespace EvolutionHelper
                     return $"<color={CardRed}>{text}{(p.NeedsMax ? " \u00B7 max" : "")}</color>";
             }
         }
-
-        private static string CardColor(PartState state) =>
-            state == PartState.Done ? CardGreen : state == PartState.NeedsLevels ? CardYellow : CardRed;
     }
 }
