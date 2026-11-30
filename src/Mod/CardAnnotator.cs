@@ -18,15 +18,19 @@ namespace EvolutionHelper
     internal static class CardAnnotator
     {
         private const string Marker = "<link=\"evohelper\">";
-        /// <summary>Line height for hint lines, in % of the font's (the card's line spacing still applies on top).</summary>
-        internal static int HintLineHeight = 130;
+        /// <summary>Line height for hint lines, in % of the hint text's (the card's line spacing still applies on top).</summary>
+        internal static int HintLineHeight = 165;
+        /// <summary>Hint text size on every card (the description's own size varies: the game shrinks long ones).</summary>
+        private const float HintSize = 13f;
+        /// <summary>Last resort when not even one hint line fits at <see cref="HintSize"/>.</summary>
+        private const float SmallHintSize = 11f;
 
         private sealed class Card
         {
             public LevelUpItemUI Ui;
             public int Index;
             public string Offered;
-            public List<string> Lines;
+            public List<RichText.CardHint> Lines;
         }
 
         /// <summary>How the game had sized a description before we touched it.</summary>
@@ -42,12 +46,13 @@ namespace EvolutionHelper
         private static bool _loggedError;
         private static int _cardsLogged;
         private static int _previewLogged;
+        private static int _measuresLogged;
 
         public static void OnCardFilled(LevelUpItemUI ui, WeaponType type, int index)
         {
             if (ui == null) return;
             var id = type.ToString();
-            List<string> lines = null;
+            List<RichText.CardHint> lines = null;
             if (Mod.AnnotateCards.Value)
             {
                 var idx = CatalogBuilder.EnsureBuilt();
@@ -80,7 +85,7 @@ namespace EvolutionHelper
         /// <summary>
         /// Appends as many hint lines as fit at the description's normal size. Also used by the card preview.
         /// </summary>
-        public static void Apply(TMP_Text tmp, List<string> lines, bool preview = false)
+        public static void Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false)
         {
             if (tmp == null || lines == null || lines.Count == 0) return;
             var text = tmp.text ?? string.Empty;
@@ -99,19 +104,18 @@ namespace EvolutionHelper
             tmp.fontSize = size;
 
             var area = tmp.rectTransform.rect;
-            string Compose(int shown, bool moreInline, int sizePercent = 85)
+            var metrics = Measure(tmp, area.width, lines);
+            // Same size on every card, never bigger than the description itself.
+            float hintSize = Math.Min(HintSize, size);
+            string Compose(int shown, bool showMore, float atSize)
             {
-                var block = lines.Take(shown).ToList();
+                var block = lines.Take(shown).Select(h => RichText.FormatCard(h, atSize, metrics)).ToList();
                 int hidden = lines.Count - shown;
-                if (hidden > 0)
-                {
-                    var more = $"<color={RichText.CardGrey}>+{hidden} more</color>";
-                    if (moreInline) block[block.Count - 1] += "  " + more;
-                    else block.Add(more);
-                }
-                // The card's own line spacing is very tight; hint lines (and the gap above them) get a little more air.
-                return description + $"<line-height={HintLineHeight}%>\n" + Marker + $"<size={sizePercent}%>" + string.Join("\n", block)
-                       + "</size></link></line-height>";
+                if (hidden > 0 && showMore) block.Add($"<color={RichText.CardGrey}>+{hidden} more</color>");
+                // Absolute size so hints match across cards; the card's own line spacing is very tight, so hint lines
+                // (and the gap above them) get a little more air.
+                return description + $"<size={atSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}>" +
+                       $"<line-height={HintLineHeight}%>\n" + Marker + string.Join("\n", block) + "</link></line-height></size>";
             }
             // Measured by laying the candidate out in the real text box: TMP's preferred-height estimate runs high
             // (it said "doesn't fit" for text that renders inside the box).
@@ -122,17 +126,17 @@ namespace EvolutionHelper
                 return !tmp.isTextOverflowing;
             }
 
-            // As many lines as fit (up to the setting), with "+N more" on its own line or, if that doesn't fit, at the
-            // end of the last line. If not even one line fits, only the hint gets smaller: the game's description always
-            // keeps its size. (Handing the card back to the game's auto-size made hint lines vanish in real cards.)
+            // As many lines as fit (up to the setting), with "+N more" on its own line, then one line without it. If not
+            // even that fits, only the hint gets smaller: the game's description always keeps its size. (Handing the card
+            // back to the game's auto-size made hint lines vanish in real cards.)
             string chosen = null;
             int shownLines = 0;
             for (int shown = Math.Min(Math.Max(1, Mod.CardLines.Value), lines.Count); shown >= 1 && chosen == null; shown--)
             {
-                foreach (var inline in new[] { false, true })
+                foreach (var showMore in new[] { true, false })
                 {
-                    if (inline && shown == lines.Count) break; // nothing hidden, so no "+N more" to move
-                    var candidate = Compose(shown, inline);
+                    if (!showMore && (shown > 1 || shown == lines.Count)) break; // drop "+N more" only as the last try
+                    var candidate = Compose(shown, showMore, hintSize);
                     if (Fits(candidate)) { chosen = candidate; shownLines = shown; break; }
                 }
             }
@@ -140,7 +144,7 @@ namespace EvolutionHelper
             if (!fits)
             {
                 shownLines = 1;
-                chosen = Compose(1, moreInline: true, sizePercent: 70);
+                chosen = Compose(1, showMore: false, Math.Min(SmallHintSize, hintSize));
                 fits = Fits(chosen); // shown regardless; logged for diagnostics
             }
             tmp.text = chosen;
@@ -162,6 +166,39 @@ namespace EvolutionHelper
                                 $"overflowing {tmp.isTextOverflowing}, truncated {tmp.isTextTruncated}");
                 MelonLogger.Msg($"[{tag}] text: {chosen.Replace("\n", "\\n")}");
             }
+        }
+
+        /// <summary>Widths in this text box, per point of font size, for laying formulas out in columns.</summary>
+        private static RichText.CardMetrics Measure(TMP_Text tmp, float boxWidth, List<RichText.CardHint> hints)
+        {
+            // Laid out for real and read from the character positions (GetPreferredValues ran ~30% wide here).
+            // Changes tmp.text; the caller sets it again afterwards.
+            const float at = 20f;
+            float Span(string s, int from, int to)
+            {
+                tmp.text = $"<size={at}>{s}</size>";
+                tmp.ForceMeshUpdate(false, false);
+                var info = tmp.textInfo;
+                if (info == null || info.characterCount <= to) return -1f;
+                return info.characterInfo[to].origin - info.characterInfo[from].origin;
+            }
+            var m = new RichText.CardMetrics { BoxWidth = boxWidth > 1 ? boxWidth : 600f };
+            float zeros = Span("0000000000", 0, 9);
+            m.CharPerPt = zeros > 0 ? zeros / 9f / at : 0.6f;
+            string icon = null;
+            foreach (var h in hints)
+                foreach (var c in h.Cells)
+                    if (icon == null && c.Icon.Length > 0) icon = c.Icon;
+            if (icon != null)
+            {
+                float iconSpan = Span(icon + "0", 0, 2); // sprite, space, then the "0"
+                m.IconPerPt = iconSpan > 0 ? iconSpan / at : 1.6f;
+            }
+            try { if (tmp.font != null && !tmp.font.HasCharacter('…', true, false)) m.Ellipsis = "."; }
+            catch { m.Ellipsis = "."; }
+            if (_measuresLogged++ < 2)
+                MelonLogger.Msg($"[card] columns: box {m.BoxWidth:0.#}, char {m.CharPerPt * HintSize:0.##}, icon {m.IconPerPt * HintSize:0.##} at {HintSize}pt, ellipsis '{m.Ellipsis}'");
+            return m;
         }
 
         private static void RestoreSizing(TMP_Text tmp)

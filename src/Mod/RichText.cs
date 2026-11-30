@@ -1,5 +1,8 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
 using EvolutionHelper.Shared;
 
 namespace EvolutionHelper
@@ -51,27 +54,95 @@ namespace EvolutionHelper
         public const string CardRed = "#A01818";
         public const string CardGrey = "#33333C";
 
-        /// <summary>
-        /// One line per evolution this level-up choice moves forward, best first:
-        ///   Ready to evolve -> Bloody Tear
-        ///   Max Whip to Level 8 -> Bloody Tear
-        ///   Empty Tome + Globus -> Nitesco          (other ingredients coloured: have / needs levels / missing)
-        /// </summary>
-        public static List<string> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
+        /// <summary>One item in a card formula: icon, name, a suffix that must stay visible ("5/8", "\u00B7 max") and a colour.</summary>
+        internal sealed class CardCell
         {
-            var lines = new List<string>();
-            if (idx == null) return lines;
-            // The companion's formula: [icon] Item + [icon] Item = [icon] Result, coloured the same way.
+            public string Icon = "";   // "<sprite \u2026> " or empty
+            public string Name;
+            public string Suffix = "";
+            public string Color;       // null = the card's own text colour
+        }
+
+        /// <summary>One evolution as a formula: ingredients\u2026 then the result (the last cell).</summary>
+        internal sealed class CardHint
+        {
+            public List<CardCell> Cells = new List<CardCell>();
+        }
+
+        /// <summary>The card's text box, measured once per card: per-point widths, so they scale with the hint size.</summary>
+        internal sealed class CardMetrics
+        {
+            public float BoxWidth;
+            public float CharPerPt;   // the card font is monospaced (Courier)
+            public float IconPerPt;   // a sprite plus the space after it
+            public string Ellipsis = "\u2026";
+        }
+
+        /// <summary>
+        /// One formula per evolution this level-up choice moves forward, best first, like the companion:
+        ///   [icon] Whip 5/8 + [icon] Hollow Heart = [icon] Bloody Tear
+        /// The choice is plain (yellow with its level if held), other ingredients green / yellow / red, the result
+        /// gold when this pick gives you every ingredient.
+        /// </summary>
+        public static List<CardHint> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
+        {
+            var hints = new List<CardHint>();
+            if (idx == null) return hints;
             foreach (var h in EvolutionLogic.HintsFor(idx, offered, held, availability))
             {
-                var parts = new List<string> { CardItem(h.Offered, isChoice: true) };
-                parts.AddRange(h.Others.Select(p => CardItem(p, isChoice: false)));
-                var result = Icon(h.View.Recipe.Result) + h.View.Name;
-                if (h.Completes) result = $"<color={CardGold}>{result}</color>";
-                lines.Add($"{string.Join(" + ", parts)} = {result}");
+                var hint = new CardHint();
+                hint.Cells.Add(CardItem(h.Offered, isChoice: true));
+                hint.Cells.AddRange(h.Others.Select(p => CardItem(p, isChoice: false)));
+                hint.Cells.Add(new CardCell
+                {
+                    Icon = Icon(h.View.Recipe.Result), Name = h.View.Name, Color = h.Completes ? CardGold : null,
+                });
+                hints.Add(hint);
             }
-            return lines;
+            return hints;
         }
+
+        /// <summary>
+        /// Lays a formula out in fixed columns, like the companion's same-width boxes: each item starts at the same
+        /// place on every card, with "+" / "=" centred in the gaps. Names too long for their column are cut with "\u2026".
+        /// </summary>
+        public static string FormatCard(CardHint hint, float size, CardMetrics m)
+        {
+            int n = hint.Cells.Count;
+            float gap = n >= 4 ? 3f : 4f;                       // % of the box between columns
+            float slot = (100f - (n - 1) * gap) / n;            // % of the box per item
+            float charPct = m.CharPerPt * size / m.BoxWidth * 100f;
+            var sb = new StringBuilder();
+            for (int i = 0; i < n; i++)
+            {
+                float start = i * (slot + gap);
+                if (i > 0)
+                {
+                    sb.Append($"<pos={Pct(start - gap / 2 - charPct / 2)}%>{(i == n - 1 ? "=" : "+")}");
+                    sb.Append($"<pos={Pct(start)}%>");
+                }
+                sb.Append(CellText(hint.Cells[i], slot / 100f * m.BoxWidth, size, m));
+            }
+            return sb.ToString();
+        }
+
+        private static string CellText(CardCell c, float width, float size, CardMetrics m)
+        {
+            float avail = width - (c.Icon.Length > 0 ? m.IconPerPt * size : 0) - m.CharPerPt * size * 0.5f; // half a char of slack
+            int maxChars = Math.Max(1, (int)(avail / (m.CharPerPt * size)));
+            var text = c.Name + c.Suffix;
+            if (text.Length > maxChars)
+            {
+                int keep = maxChars - c.Suffix.Length - m.Ellipsis.Length;
+                text = keep >= 3
+                    ? c.Name.Substring(0, keep).TrimEnd() + m.Ellipsis + c.Suffix
+                    : c.Name.Substring(0, Math.Max(1, Math.Min(c.Name.Length, maxChars - m.Ellipsis.Length))).TrimEnd() + m.Ellipsis;
+            }
+            text = c.Icon + text;
+            return c.Color == null ? text : $"<color={c.Color}>{text}</color>";
+        }
+
+        private static string Pct(float v) => Math.Max(0f, v).ToString("0.##", CultureInfo.InvariantCulture);
 
         private static string Icon(string id)
         {
@@ -81,20 +152,25 @@ namespace EvolutionHelper
 
         /// <summary>One ingredient like the companion's boxes: the choice itself plain (or with its level if held),
         /// others green (have) / yellow with level (needs levels) / red with "max" if it must be maxed (missing).</summary>
-        private static string CardItem(Part p, bool isChoice)
+        private static CardCell CardItem(Part p, bool isChoice)
         {
-            var text = Icon(p.Id) + p.Name;
+            var cell = new CardCell { Icon = Icon(p.Id), Name = p.Name };
             switch (p.State)
             {
                 case PartState.Done:
-                    return isChoice ? text : $"<color={CardGreen}>{text}</color>";
+                    if (!isChoice) cell.Color = CardGreen;
+                    break;
                 case PartState.NeedsLevels:
-                    var lv = p.Level > 0 && p.MaxLevel > 0 ? $" {p.Level}/{p.MaxLevel}" : "";
-                    return $"<color={CardYellow}>{text}{lv}</color>";
+                    cell.Color = CardYellow;
+                    if (p.Level > 0 && p.MaxLevel > 0) cell.Suffix = $" {p.Level}/{p.MaxLevel}";
+                    break;
                 default:
-                    if (isChoice) return text;
-                    return $"<color={CardRed}>{text}{(p.NeedsMax ? " \u00B7 max" : "")}</color>";
+                    if (isChoice) break;
+                    cell.Color = CardRed;
+                    if (p.NeedsMax) cell.Suffix = " \u00B7 max";
+                    break;
             }
+            return cell;
         }
     }
 }

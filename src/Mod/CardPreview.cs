@@ -27,7 +27,7 @@ namespace EvolutionHelper
         private static GameObject _root;
         private static RectTransform _column;
         private static int _frames;
-        private static readonly List<(TMP_Text Text, List<string> Lines)> Pending = new();
+        private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines)> Pending = new();
 
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
@@ -37,7 +37,7 @@ namespace EvolutionHelper
             ("Whip", "Base Damage up by 5."),
             ("Magic Wand", "Fires 1 more projectile."),
             ("Bracer", "Base projectile speed up by 10%."), // several hints: shows the spacing between hint lines
-            ("Empty Tome", "[All] Cooldown reduced by 8%."),
+            ("Clover", "Luck up by 10%."), // several formulas, some with 3 ingredients
             // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
             // Too long to leave room for a full-size hint: exercises the last-resort path.
