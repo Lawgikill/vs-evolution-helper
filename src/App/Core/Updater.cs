@@ -17,6 +17,8 @@ namespace VSEvolutionHelper.Core
         public ReleaseAsset App { get; set; }
         public ReleaseAsset Mod { get; set; }
         public MelonLoaderAsset MelonLoader { get; set; }
+        /// <summary>Microsoft's portable .NET 6 runtime, for PCs that don't have it (MelonLoader runs on it).</summary>
+        public ReleaseAsset DotnetRuntime { get; set; }
         /// <summary>Steam build ids of the game this release was tested against.</summary>
         public List<string> TestedSteamBuilds { get; set; } = new List<string>();
         public string Notes { get; set; }

@@ -65,7 +65,7 @@ namespace VSEvolutionHelper.Core
             s.Installed && m != null && (NeedsMelonLoader(s, m) || NeedsMod(s, m));
 
         /// <summary>Install or update everything to the given release. The game must be closed.</summary>
-        public static async Task InstallAsync(string gameDir, ReleaseManifest m, IProgress<string> progress)
+        public static async Task InstallAsync(string gameDir, ReleaseManifest m, IProgress<string> progress, bool forcePortableDotnet = false)
         {
             if (GameLocator.IsRunning()) throw new InvalidOperationException("Close Vampire Survivors first.");
             var s = Status(gameDir);
@@ -84,6 +84,21 @@ namespace VSEvolutionHelper.Core
             else if (!s.Enabled)
             {
                 SetEnabled(gameDir, true);
+            }
+
+            if (m.DotnetRuntime?.Url != null && (forcePortableDotnet || !DotnetAvailable(gameDir)))
+            {
+                // MelonLoader would otherwise download and run Microsoft's installer at first launch (an admin prompt
+                // mid-launch, and a system-wide install). It looks in this folder first, so a private copy avoids both.
+                var zip = await Updater.DownloadAsync(m.DotnetRuntime, $"dotnet-runtime-{m.DotnetRuntime.Version}-win-x64.zip", progress);
+                progress.Report("Installing the .NET runtime MelonLoader needs…");
+                await Task.Run(() =>
+                {
+                    var target = PortableDotnetDir(gameDir);
+                    if (Directory.Exists(target)) Directory.Delete(target, true);
+                    Extract(zip, target);
+                });
+                Log.Info($"Installed portable .NET runtime {m.DotnetRuntime.Version}");
             }
 
             if (NeedsMod(s, m))
@@ -153,6 +168,31 @@ namespace VSEvolutionHelper.Core
             }
         }
 
+        private static string PortableDotnetDir(string gameDir) => Path.Combine(gameDir, "MelonLoader", "Dependencies", "dotnet");
+
+        /// <summary>Whether MelonLoader will find a .NET 6 runtime: installed system-wide, or a private copy in the game.</summary>
+        public static bool DotnetAvailable(string gameDir)
+        {
+            bool Has6(string dotnetRoot)
+            {
+                try
+                {
+                    var shared = Path.Combine(dotnetRoot, "shared", "Microsoft.NETCore.App");
+                    var fxr = Path.Combine(dotnetRoot, "host", "fxr");
+                    return Directory.Exists(shared) && Directory.Exists(fxr) &&
+                           Directory.EnumerateDirectories(shared, "6.*").Any() &&
+                           Directory.EnumerateFiles(fxr, "hostfxr.dll", SearchOption.AllDirectories).Any();
+                }
+                catch { return false; }
+            }
+            var system = Environment.GetEnvironmentVariable("DOTNET_ROOT");
+            var programFiles = Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
+            return Has6(PortableDotnetDir(gameDir))
+                || Has6(Path.Combine(gameDir, "dotnet"))
+                || (!string.IsNullOrEmpty(system) && Has6(system))
+                || Has6(Path.Combine(programFiles, "dotnet"));
+        }
+
         private static void RemoveMelonLoader(string gameDir)
         {
             foreach (var p in Proxies)
@@ -172,9 +212,10 @@ namespace VSEvolutionHelper.Core
             try { Directory.Delete(ml); } catch { }
         }
 
-        private static void Extract(string zipPath, string gameDir)
+        private static void Extract(string zipPath, string targetDir)
         {
-            var root = Path.GetFullPath(gameDir).TrimEnd('\\') + "\\";
+            var root = Path.GetFullPath(targetDir).TrimEnd('\\') + "\\";
+            Directory.CreateDirectory(root);
             using (var zip = ZipFile.OpenRead(zipPath))
             {
                 foreach (var entry in zip.Entries)

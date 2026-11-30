@@ -20,6 +20,7 @@ namespace VSEvolutionHelper
         public bool Updated;        // --updated: started by a self-update
         public bool Demo;           // --demo: show a made-up run
         public string SnapshotDir;  // --snapshot <dir>: save each tab as PNG, then exit
+        public bool PortableDotnet; // --portable-dotnet: with --cli install, install the private .NET runtime even if .NET 6 is on the system
 
         public static CommandLine Parse(string[] args)
         {
@@ -35,6 +36,7 @@ namespace VSEvolutionHelper
                     case "--updated": c.Updated = true; break;
                     case "--demo": c.Demo = true; break;
                     case "--snapshot": c.SnapshotDir = Next(); break;
+                    case "--portable-dotnet": c.PortableDotnet = true; break;
                 }
             }
             return c;
@@ -61,7 +63,7 @@ namespace VSEvolutionHelper
                         Log.Info($"Latest: app {m.App?.Version}, mod {m.Mod?.Version}, MelonLoader {m.MelonLoader?.Version} ({m.MelonLoader?.FileVersion}), tested builds {string.Join(",", m.TestedSteamBuilds ?? new List<string>())}");
                         break;
                     case "install":
-                        await Installer.InstallAsync(dir ?? throw new InvalidOperationException("Game not found"), await Updater.FetchManifestAsync(), progress);
+                        await Installer.InstallAsync(dir ?? throw new InvalidOperationException("Game not found"), await Updater.FetchManifestAsync(), progress, args.PortableDotnet);
                         break;
                     case "uninstall": Installer.Uninstall(dir); break;
                     case "enable": Installer.SetEnabled(dir, true); break;

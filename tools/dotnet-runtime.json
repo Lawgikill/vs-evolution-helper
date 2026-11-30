@@ -1,0 +1,6 @@
+{
+  "Version": "6.0.36",
+  "Url": "https://builds.dotnet.microsoft.com/dotnet/Runtime/6.0.36/dotnet-runtime-6.0.36-win-x64.zip",
+  "Sha512": "935db5c6cee19f2c016e67168bfae7b491044735de76c673abb3b125dd325fd5e779d7efe12ba80178d46689ae70a25e558a3fa846417d44c5f4ca256e7f4bf2",
+  "Why": "MelonLoader runs on .NET 6. On PCs without it, the app puts this portable copy in <game>\\MelonLoader\\Dependencies\\dotnet (MelonLoader looks there first) instead of MelonLoader running Microsoft's installer with an admin prompt. Hash from https://builds.dotnet.microsoft.com/dotnet/release-metadata/6.0/releases.json"
+}
