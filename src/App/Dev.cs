@@ -1,0 +1,147 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using EvolutionHelper.Shared;
+using VSEvolutionHelper.Core;
+
+namespace VSEvolutionHelper
+{
+    internal sealed class CommandLine
+    {
+        public string Cli;          // --cli status|check|install|uninstall|enable|disable
+        public string Manifest;     // --manifest <url or path>: test a release before publishing
+        public string GameDir;      // --game <dir>
+        public bool Updated;        // --updated: started by a self-update
+        public bool Demo;           // --demo: show a made-up run
+        public string SnapshotDir;  // --snapshot <dir>: save each tab as PNG, then exit
+
+        public static CommandLine Parse(string[] args)
+        {
+            var c = new CommandLine();
+            for (int i = 0; i < args.Length; i++)
+            {
+                string Next() => i + 1 < args.Length ? args[++i] : null;
+                switch (args[i].ToLowerInvariant())
+                {
+                    case "--cli": c.Cli = Next()?.ToLowerInvariant(); break;
+                    case "--manifest": c.Manifest = Next(); break;
+                    case "--game": c.GameDir = Next(); break;
+                    case "--updated": c.Updated = true; break;
+                    case "--demo": c.Demo = true; break;
+                    case "--snapshot": c.SnapshotDir = Next(); break;
+                }
+            }
+            return c;
+        }
+    }
+
+    /// <summary>Headless commands, demo data and screenshots: for testing and troubleshooting. Output goes to the log.</summary>
+    internal static class Dev
+    {
+        public static async Task<int> RunCliAsync(CommandLine args)
+        {
+            try
+            {
+                var settings = Settings.Load();
+                var dir = GameLocator.Find(args.GameDir ?? settings.GamePathOverride);
+                Log.Info($"CLI '{args.Cli}' (app {BuildInfo.Version}), game: {dir ?? "not found"}");
+                var progress = new Progress<string>(p => Log.Info("  " + p));
+                switch (args.Cli)
+                {
+                    case "status":
+                        break;
+                    case "check":
+                        var m = await Updater.FetchManifestAsync();
+                        Log.Info($"Latest: app {m.App?.Version}, mod {m.Mod?.Version}, MelonLoader {m.MelonLoader?.Version} ({m.MelonLoader?.FileVersion}), tested builds {string.Join(",", m.TestedSteamBuilds ?? new List<string>())}");
+                        break;
+                    case "install":
+                        await Installer.InstallAsync(dir ?? throw new InvalidOperationException("Game not found"), await Updater.FetchManifestAsync(), progress);
+                        break;
+                    case "uninstall": Installer.Uninstall(dir); break;
+                    case "enable": Installer.SetEnabled(dir, true); break;
+                    case "disable": Installer.SetEnabled(dir, false); break;
+                    default:
+                        Log.Warn("Unknown CLI command: " + args.Cli);
+                        return 2;
+                }
+                await Task.Delay(100); // let queued progress reports reach the log
+                var s = Installer.Status(dir);
+                Log.Info($"Status: installed={s.Installed} enabled={s.Enabled} proxy={s.ActiveProxy ?? s.DisabledProxy ?? "-"} " +
+                         $"MelonLoader={s.MelonLoaderVersion?.ToString() ?? "-"} mod={s.ModVersion?.ToString() ?? "-"} build={s.SteamBuild} running={s.GameRunning}");
+                return 0;
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"CLI '{args.Cli}' failed", ex);
+                return 1;
+            }
+        }
+
+        /// <summary>A plausible mid-run state built from the cached catalog, to preview the Live tab.</summary>
+        public static void InjectDemo(Session session)
+        {
+            var idx = session.Index;
+            if (idx == null) { Log.Warn("--demo needs a cached catalog (run the game with the mod once)."); return; }
+
+            string Id(string name) => idx.Catalog.Items.FirstOrDefault(i => !i.Evolved && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase))?.Id;
+            HeldItem Held(string name, int level)
+            {
+                var id = Id(name);
+                if (id == null) return null;
+                int max = idx.Item(id)?.MaxLevel ?? 8;
+                return new HeldItem { Id = id, Level = Math.Min(level, max), MaxLevel = max, IsMax = level >= max };
+            }
+
+            var held = new[]
+            {
+                Held("Whip", 5), Held("Magic Wand", 8), Held("King Bible", 3), Held("Garlic", 2),
+                Held("Empty Tome", 1), Held("Hollow Heart", 2), Held("Clover", 1),
+            }.Where(h => h != null).ToList();
+
+            session.InjectDemo(new LiveState
+            {
+                InRun = true,
+                Character = "Antonio Belpaese",
+                Held = held,
+                LevelUpOpen = true,
+                Offered = new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
+            });
+        }
+
+        public static async Task SnapshotAsync(MainWindow window, string dir)
+        {
+            Directory.CreateDirectory(dir);
+            await Task.Delay(2500); // let the update check and first render settle
+            var names = new[] { "live", "grimoire", "setup" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                window.SelectTab(i);
+                await window.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                await Task.Delay(400);
+                Save(window, Path.Combine(dir, names[i] + ".png"));
+            }
+            Log.Info("Snapshots written to " + dir);
+        }
+
+        private static void Save(Window window, string path)
+        {
+            var content = (FrameworkElement)window.Content;
+            int w = (int)Math.Ceiling(content.ActualWidth), h = (int)Math.Ceiling(content.ActualHeight);
+            var background = new DrawingVisual();
+            using (var dc = background.RenderOpen())
+                dc.DrawRectangle(window.Background, null, new Rect(0, 0, w, h));
+            var bmp = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+            bmp.Render(background);
+            bmp.Render(content);
+            var png = new PngBitmapEncoder();
+            png.Frames.Add(BitmapFrame.Create(bmp));
+            using (var f = File.Create(path)) png.Save(f);
+        }
+    }
+}

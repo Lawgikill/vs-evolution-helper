@@ -1,0 +1,246 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using EvolutionHelper.Shared;
+using Il2CppVampireSurvivors.Data;
+using Il2CppVampireSurvivors.Data.Weapons;
+using Il2CppVampireSurvivors.Framework;
+using MelonLoader;
+using MelonLoader.Utils;
+
+namespace EvolutionHelper
+{
+    /// <summary>
+    /// Turns the game's weapon data into a <see cref="Catalog"/> of items and evolution recipes.
+    /// Everything comes from the live DataManager (base game + installed DLC), so nothing is hand-maintained.
+    /// </summary>
+    internal static class CatalogBuilder
+    {
+        private static DataManager _source;
+        private static bool _dirty;
+        private static DateTime _dirtyAt;
+        private static bool _dumped;
+        private static bool _loggedError;
+        private static readonly TimeSpan Debounce = TimeSpan.FromSeconds(1.5);
+
+        /// <summary>The current catalog; null until game data has loaded.</summary>
+        public static CatalogIndex Index { get; private set; }
+
+        /// <summary>Bumped every time <see cref="Index"/> is rebuilt.</summary>
+        public static int Version { get; private set; }
+
+        /// <summary>Called from the DataManager hooks whenever the game (re)builds its data, e.g. after loading a DLC.</summary>
+        public static void OnDataChanged(DataManager dm)
+        {
+            if (dm == null) return;
+            _source = dm;
+            _dirty = true;
+            _dirtyAt = DateTime.UtcNow;
+        }
+
+        /// <summary>Main thread, every frame: build once the data has settled.</summary>
+        public static void Tick()
+        {
+            if (_source == null)
+            {
+                var gm = GM.Core;
+                if (gm != null && gm.DataManager != null) OnDataChanged(gm.DataManager);
+            }
+            if (_dirty && DateTime.UtcNow - _dirtyAt >= Debounce)
+            {
+                _dirty = false;
+                Build();
+            }
+        }
+
+        /// <summary>Build right now if there is no catalog yet (e.g. a level-up before the debounce expired).</summary>
+        public static CatalogIndex EnsureBuilt()
+        {
+            if (Index == null)
+            {
+                if (_source == null && GM.Core != null) _source = GM.Core.DataManager;
+                _dirty = false;
+                Build();
+            }
+            return Index;
+        }
+
+        private static void Build()
+        {
+            var dm = _source;
+            if (dm == null) return;
+            try
+            {
+                var level1 = new Dictionary<WeaponType, WeaponData>();
+                var levelCount = new Dictionary<WeaponType, int>();
+
+                void Absorb(Il2CppSystem.Collections.Generic.Dictionary<WeaponType, Il2CppSystem.Collections.Generic.List<WeaponData>> dict)
+                {
+                    if (dict == null) return;
+                    foreach (var kv in dict)
+                    {
+                        var list = kv.Value;
+                        if (list == null || list.Count == 0 || level1.ContainsKey(kv.Key)) continue;
+                        var d = list[0];
+                        if (d == null) continue;
+                        level1[kv.Key] = d;
+                        levelCount[kv.Key] = list.Count;
+                    }
+                }
+
+                Absorb(dm._weaponData);
+                var dlc = dm._dlcWeaponData;
+                if (dlc != null)
+                    foreach (var kv in dlc) Absorb(kv.Value);
+                if (level1.Count == 0) return; // data not loaded yet; a later hook will retry
+
+                var catalog = new Catalog { GameVersion = GameVersion() };
+                foreach (var (type, d) in level1)
+                {
+                    var id = type.ToString();
+                    catalog.Items.Add(new ItemInfo
+                    {
+                        Id = id,
+                        Name = DisplayName(d, type, id),
+                        Description = Description(d, type),
+                        Passive = d.isPowerUp,
+                        Evolved = d.isEvolution,
+                        MaxLevel = levelCount[type],
+                        Group = d.contentGroup.ToString(),
+                        Hidden = d.hidden || d.alwaysHidden,
+                    });
+                }
+
+                var names = new Dictionary<string, string>();
+                foreach (var item in catalog.Items) names[item.Id] = item.Name;
+                catalog.Recipes = BuildRecipes(level1)
+                    .Where(r => HasLetters(names, r.Result))
+                    .OrderBy(r => names[r.Result], StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+
+                Index = new CatalogIndex(catalog);
+                Version++;
+                MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes.");
+                if (!_dumped) { _dumped = true; Dump(Index); }
+            }
+            catch (Exception ex)
+            {
+                if (!_loggedError) { _loggedError = true; MelonLogger.Error("Failed to build catalog: " + ex); }
+            }
+        }
+
+        private static bool HasLetters(Dictionary<string, string> names, string id)
+        {
+            if (!names.TryGetValue(id, out var name) || name == null) return false;
+            foreach (var c in name) if (char.IsLetter(c)) return true;
+            return false;
+        }
+
+        private static List<RecipeInfo> BuildRecipes(Dictionary<WeaponType, WeaponData> level1)
+        {
+            var recipes = new List<RecipeInfo>();
+            var seen = new HashSet<string>();
+            var covered = new HashSet<WeaponType>();
+
+            List<WeaponType> L(Il2CppSystem.Collections.Generic.List<WeaponType> l)
+            {
+                var r = new List<WeaponType>();
+                if (l != null) for (int i = 0; i < l.Count; i++) r.Add(l[i]);
+                return r;
+            }
+
+            void Add(WeaponType result, List<WeaponType> ingredients, IEnumerable<WeaponType> needMax)
+            {
+                var ings = ingredients.Where(t => t != result).Distinct().ToList();
+                if (ings.Count < 2) return; // not a combination
+                var r = new RecipeInfo
+                {
+                    Result = result.ToString(),
+                    Ingredients = ings.Select(t => t.ToString()).ToList(),
+                    NeedMax = needMax.Where(ings.Contains).Distinct().Select(t => t.ToString()).ToList(),
+                };
+                var key = r.Result + "=" + string.Join("+", r.Ingredients.OrderBy(x => x));
+                if (seen.Add(key)) { recipes.Add(r); covered.Add(result); }
+            }
+
+            // 1) Evolved weapons describe their own requirements.
+            foreach (var (type, d) in level1)
+            {
+                var from = L(d.evolvesFrom);
+                var req = L(d.requires);
+                var reqMax = L(d.requiresMax);
+                if (from.Count + req.Count + reqMax.Count == 0) continue;
+                // If the data names no max requirement, the game's rule is "base weapon at max level".
+                Add(type, from.Concat(req).Concat(reqMax).ToList(), reqMax.Count > 0 ? reqMax : from);
+            }
+
+            // 2) Base weapons that point at an evolution (evoInto + evoSynergy) not covered above.
+            foreach (var (type, d) in level1)
+            {
+                var into = d.evoInto;
+                if (string.IsNullOrEmpty(into) || !Enum.TryParse(into, out WeaponType result) || covered.Contains(result)) continue;
+                var syn = d.evoSynergy;
+                if (syn == null || syn.Length == 0) continue;
+                var ings = new List<WeaponType> { type };
+                for (int i = 0; i < syn.Length; i++) if (syn[i] != result) ings.Add(syn[i]);
+                Add(result, ings, new[] { type });
+            }
+            return recipes;
+        }
+
+        private static readonly Regex LooksLikeId = new Regex("^[A-Z0-9_]+$");
+
+        /// <summary>The name the player sees, in the game's language; falls back to the data's English name.</summary>
+        private static string DisplayName(WeaponData d, WeaponType type, string id)
+        {
+            var name = Translate(d, () => d.GetLocalizedNameTerm(type)) ?? d.name;
+            name = (name ?? string.Empty).Trim();
+            if (name.Length == 0 || (LooksLikeId.IsMatch(name) && name.Contains('_'))) return CatalogIndex.Prettify(id);
+            return name;
+        }
+
+        private static string Description(WeaponData d, WeaponType type)
+        {
+            var text = Translate(d, () => d.GetLocalizedDescriptionTerm(type)) ?? d.description;
+            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+        }
+
+        private static string Translate(WeaponData d, Func<string> term)
+        {
+            try
+            {
+                var t = term();
+                if (string.IsNullOrEmpty(t)) return null;
+                var s = d.GetTranslation(t);
+                return string.IsNullOrWhiteSpace(s) || s == t ? null : s;
+            }
+            catch { return null; }
+        }
+
+        private static string GameVersion()
+        {
+            try { return MelonLoader.InternalUtils.UnityInformationHandler.GameVersion; }
+            catch { return null; }
+        }
+
+        private static void Dump(CatalogIndex idx)
+        {
+            try
+            {
+                var sb = new StringBuilder();
+                sb.AppendLine("# Evolution Helper - recipes read from game data");
+                sb.AppendLine($"# game {idx.Catalog.GameVersion}, {idx.Recipes.Count} recipes, {idx.Catalog.Items.Count} items");
+                foreach (var r in idx.Recipes)
+                {
+                    var parts = r.Ingredients.Select(t => idx.NameOf(t) + (r.NeedMax.Contains(t) ? " (max)" : ""));
+                    sb.AppendLine($"{idx.NameOf(r.Result),-28} = {string.Join(" + ", parts)}    [{r.Result}; {idx.GroupOf(r)}; {idx.KindOf(r)}]");
+                }
+                File.WriteAllText(Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_recipes.txt"), sb.ToString());
+            }
+            catch (Exception ex) { MelonLogger.Warning("Could not write recipe dump: " + ex.Message); }
+        }
+    }
+}

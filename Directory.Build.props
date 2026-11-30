@@ -1,0 +1,17 @@
+<Project>
+  <!-- Shared by the mod and the app. Bump Version for every release (tools/release.ps1 reads it). -->
+  <PropertyGroup>
+    <Version>0.2.0</Version>
+    <Product>VS Evolution Helper</Product>
+    <Company>VS Evolution Helper</Company>
+    <RepoOwner>Lawgikill</RepoOwner>
+    <RepoName>vs-evolution-helper</RepoName>
+
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Deterministic>true</Deterministic>
+    <!-- No resident compiler/MSBuild servers: they keep files under the game's MelonLoader folder open,
+         which blocks MelonLoader from regenerating its assemblies after a game update. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
+  </PropertyGroup>
+</Project>

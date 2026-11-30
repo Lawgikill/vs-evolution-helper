@@ -1,0 +1,8 @@
+{
+  "Version": "0.7.4-ci.2682",
+  "FileVersion": "0.7.4.2682",
+  "Asset": "MelonLoader-0.7.4-ci.2682.zip",
+  "ReleaseTag": "v0.2.0",
+  "Source": "https://github.com/LavaGang/MelonLoader/actions/runs/46072451147 (artifact MelonLoader.Windows.x64.CI.Release)",
+  "Why": "MelonLoader 0.7.3 (latest release) crashes Vampire Survivors 1.16 / Unity 6000.0.62 at startup: LavaGang/MelonLoader#1159. Switch to an official release once it includes the fix."
+}

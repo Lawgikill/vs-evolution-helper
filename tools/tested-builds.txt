@@ -1,0 +1,3 @@
+# Steam build ids of Vampire Survivors that the current release was tested on (one per line).
+# The app warns when the installed game is a build not listed here. Update this when you've played on a new build.
+25984009

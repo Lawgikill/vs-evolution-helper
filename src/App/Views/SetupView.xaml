@@ -1,0 +1,64 @@
+<UserControl x:Class="VSEvolutionHelper.Views.SetupView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,0,14,14">
+
+            <TextBlock Text="MOD" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock x:Name="ModHeadline" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="ModDetail" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <Border x:Name="Warning" Background="#33FF6B6B" CornerRadius="4" Padding="8,6" Margin="0,8,0,0" Visibility="Collapsed">
+                        <TextBlock x:Name="WarningText" TextWrapping="Wrap" />
+                    </Border>
+                    <WrapPanel Margin="0,12,0,0">
+                        <Button x:Name="InstallButton" Style="{StaticResource PrimaryButton}" Click="Install_Click" Margin="0,0,8,6" />
+                        <Button x:Name="ToggleButton" Click="Toggle_Click" Margin="0,0,8,6" />
+                        <Button x:Name="UninstallButton" Content="Uninstall" Click="Uninstall_Click" Margin="0,0,8,6" />
+                    </WrapPanel>
+                    <TextBlock x:Name="ProgressText" TextWrapping="Wrap" Margin="0,6,0,0" />
+                    <CheckBox x:Name="ShowConsole" Content="Show MelonLoader's console window when the game starts" Margin="0,12,0,0"
+                              Click="ShowConsole_Click" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="GAME" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock x:Name="GameHeadline" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="GameDetail" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button Content="Change folder…" Click="ChangeFolder_Click" Margin="0,0,8,6" />
+                        <Button x:Name="OpenFolderButton" Content="Open folder" Click="OpenFolder_Click" Margin="0,0,8,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="APP" Style="{StaticResource SectionHeader}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel>
+                    <TextBlock x:Name="AppHeadline" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock x:Name="AppDetail" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                    <WrapPanel Margin="0,10,0,0">
+                        <Button x:Name="CheckButton" Content="Check for updates" Click="Check_Click" Margin="0,0,8,6" />
+                        <Button Content="Release page" Click="ReleasePage_Click" Margin="0,0,8,6" />
+                    </WrapPanel>
+                    <CheckBox x:Name="AutoUpdate" Content="Install updates automatically" Margin="0,6,0,0" Click="AutoUpdate_Click" />
+                </StackPanel>
+            </Border>
+
+            <Expander Margin="0,14,0,0" Foreground="{StaticResource Muted}" Header="Troubleshooting log" Expanded="Log_Expanded">
+                <StackPanel>
+                    <TextBox x:Name="LogBox" IsReadOnly="True" Height="220" TextWrapping="NoWrap" FontFamily="Consolas" FontSize="11"
+                             VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Margin="0,8,0,0" />
+                    <WrapPanel Margin="0,8,0,0">
+                        <Button Content="Open log folder" Click="OpenLogs_Click" Margin="0,0,8,6" />
+                        <Button Content="Open MelonLoader log" Click="OpenMelonLog_Click" Margin="0,0,8,6" />
+                    </WrapPanel>
+                </StackPanel>
+            </Expander>
+
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

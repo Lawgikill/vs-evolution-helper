@@ -1,0 +1,72 @@
+<p align="center"><img src="src/App/Assets/app.png" width="96" alt=""></p>
+
+<h1 align="center">VS Evolution Helper</h1>
+
+<p align="center">Keeps track of evolutions in <b>Vampire Survivors</b> for you: what your build can still turn into, and which level-up choice gets you there.</p>
+
+---
+
+## What you get
+
+- **On every level-up card in the game**, a line saying which evolution that choice feeds into. **`>> Completes …`** means taking it gives you everything that evolution needs.
+- **A companion window** you can keep next to the game (or on a second monitor):
+  - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
+  - **Grimoire**: every evolution and union in the game, searchable and filterable by DLC. Click an item to see everything it's part of.
+  - **Setup**: one button to install, update, disable or remove the mod.
+
+Colours used everywhere: **green** = you have it, **yellow** = you have it but it needs more levels (e.g. `Whip 5/8`), **red** = you're missing it, **gold** = ready to evolve (open a chest).
+
+All recipes are read from the game itself, so every DLC you own is included and they stay correct after game updates.
+
+## Install (about 5 minutes, Steam on Windows)
+
+1. **[Download VSEvolutionHelper.exe](https://github.com/Lawgikill/vs-evolution-helper/releases/latest/download/VSEvolutionHelper.exe)** and put it somewhere you'll find it again, like your Desktop.
+2. Run it. The first time, Windows may say **"Windows protected your PC"** because the app isn't from a big publisher. Click **More info → Run anyway**.
+3. On the **Setup** tab, click **Install**.
+4. Click **▶ Play**. The very first start shows a black MelonLoader window for 1–3 minutes while it sets itself up. That's normal, and later starts are quick.
+
+From then on, open the app and press **Play** whenever you want to play. It updates itself and the mod automatically.
+
+## If something goes wrong
+
+- **The game won't start after a game update:** open the app, go to **Setup**, click **Disable mod**. The game then starts normally, and you can enable the mod again once an update arrives.
+- **To remove everything:** **Setup → Uninstall**. Your saves are never touched.
+- The **Troubleshooting log** at the bottom of Setup shows what the app did.
+
+## How it works
+
+- **The mod** (`EvolutionHelper.dll`) runs inside the game through [MelonLoader](https://github.com/LavaGang/MelonLoader). It reads the game's weapon data, adds hints to the level-up cards, and sends your current build to the companion over a local connection on your PC. Nothing is sent over the internet.
+- **The app** (`VSEvolutionHelper.exe`) installs and updates MelonLoader and the mod from this repository's [releases](https://github.com/Lawgikill/vs-evolution-helper/releases), and shows the companion window.
+- **About MelonLoader:** the latest official release (0.7.3) crashes current Vampire Survivors at startup ([LavaGang/MelonLoader#1159](https://github.com/LavaGang/MelonLoader/issues/1159)), so the app installs MelonLoader's development build 0.7.4-ci.2682, which works. It will switch to an official release once one includes the fix. MelonLoader is Apache-2.0 licensed; its license is included in the download.
+
+<details>
+<summary><b>For developers</b></summary>
+
+### Layout
+| Path | What |
+|---|---|
+| `src/Shared` | Pipe protocol and evolution logic, compiled into both the mod and the app |
+| `src/Mod` | MelonLoader mod (net6.0): catalog from game data, level-up card hints, in-game overlay (F8), pipe client |
+| `src/App` | Companion + installer (WPF, .NET Framework 4.8, so the release is a single small exe) |
+| `tools/release.ps1` | Builds both, writes `dist/v<version>/` + `manifest.json`, publishes the GitHub release |
+
+### Build
+Requires the .NET 8 SDK and the game with MelonLoader installed and started once (the mod compiles against MelonLoader's generated assemblies).
+```
+dotnet build src/Mod/EvolutionHelper.Mod.csproj -c Release -p:Deploy=true   # also copies the mod into the game
+dotnet build src/App/VSEvolutionHelper.App.csproj -c Release
+```
+Pass `-p:GamePath="D:\...\Vampire Survivors"` if the game isn't in the default Steam folder.
+
+### Release
+1. Bump `<Version>` in `Directory.Build.props`. Add the game's Steam build id to `tools/tested-builds.txt` once you've played on it.
+2. `powershell -ExecutionPolicy Bypass -File tools\release.ps1 -DryRun`, then test with
+   `dist\v<version>\VSEvolutionHelper.exe --cli install --manifest dist\v<version>\manifest.local.json`
+3. `powershell -ExecutionPolicy Bypass -File tools\release.ps1 -Notes "what changed"`
+
+The app checks `releases/latest/download/manifest.json` at startup. Assets are verified by SHA-256.
+
+### App command line
+`--cli status|check|install|uninstall|enable|disable` (headless; output in `%LOCALAPPDATA%\VSEvolutionHelper\app.log`),
+`--manifest <url|path>`, `--game <dir>`, `--demo` (made-up run), `--snapshot <dir>` (saves each tab as PNG).
+</details>

@@ -1,0 +1,25 @@
+<Project>
+  <!-- Generates BuildInfo (version + repo) as compile-time constants, e.g. for MelonInfo's attribute arguments. -->
+  <Target Name="WriteBuildInfo" BeforeTargets="CoreCompile" Condition="'$(BuildInfoNamespace)' != ''">
+    <PropertyGroup>
+      <_BuildInfoFile>$(IntermediateOutputPath)BuildInfo.g.cs</_BuildInfoFile>
+    </PropertyGroup>
+    <ItemGroup>
+      <_BuildInfoLine Include="// &lt;auto-generated/&gt;" />
+      <_BuildInfoLine Include="namespace $(BuildInfoNamespace)" />
+      <_BuildInfoLine Include="{" />
+      <_BuildInfoLine Include="    internal static class BuildInfo" />
+      <_BuildInfoLine Include="    {" />
+      <_BuildInfoLine Include="        public const string Version = &quot;$(Version)&quot;%3B" />
+      <_BuildInfoLine Include="        public const string RepoOwner = &quot;$(RepoOwner)&quot;%3B" />
+      <_BuildInfoLine Include="        public const string RepoName = &quot;$(RepoName)&quot;%3B" />
+      <_BuildInfoLine Include="    }" />
+      <_BuildInfoLine Include="}" />
+    </ItemGroup>
+    <WriteLinesToFile File="$(_BuildInfoFile)" Lines="@(_BuildInfoLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup>
+      <Compile Include="$(_BuildInfoFile)" />
+      <FileWrites Include="$(_BuildInfoFile)" />
+    </ItemGroup>
+  </Target>
+</Project>

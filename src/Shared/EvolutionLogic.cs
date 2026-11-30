@@ -1,0 +1,235 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+// Pure evolution logic shared by the mod (overlay, level-up cards) and the app (Live, Grimoire).
+// No game or UI types in here.
+namespace EvolutionHelper.Shared
+{
+    public enum PartState { Done, NeedsLevels, Missing }
+
+    /// <summary>One ingredient of a recipe, judged against what you hold.</summary>
+    public sealed class Part
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        public bool NeedsMax { get; set; }
+        public PartState State { get; set; }
+        public int Level { get; set; }      // 0 when not held
+        public int MaxLevel { get; set; }
+    }
+
+    /// <summary>A recipe judged against what you hold.</summary>
+    public sealed class RecipeView
+    {
+        public RecipeInfo Recipe { get; set; }
+        public string Name { get; set; }
+        public string Kind { get; set; }    // "Evolution" or "Union"
+        public string Group { get; set; }
+        public List<Part> Parts { get; set; } = new List<Part>();
+        /// <summary>You already hold the result, or something it evolves further into.</summary>
+        public bool Completed { get; set; }
+
+        public int Owned => Parts.Count(p => p.State != PartState.Missing);
+        public int Missing => Parts.Count(p => p.State == PartState.Missing);
+        public int Leveling => Parts.Count(p => p.State == PartState.NeedsLevels);
+        public bool Ready => !Completed && Missing == 0 && Leveling == 0;
+    }
+
+    /// <summary>What taking one level-up option does for one recipe.</summary>
+    public sealed class OptionHint
+    {
+        public RecipeView View { get; set; }
+        /// <summary>Taking the option means you hold every ingredient.</summary>
+        public bool Completes { get; set; }
+        /// <summary>The other ingredients and their state.</summary>
+        public List<Part> Others { get; set; } = new List<Part>();
+        /// <summary>When it completes: ingredients that will still need levels afterwards.</summary>
+        public List<string> StillLeveling { get; set; } = new List<string>();
+        public int Score { get; set; }
+    }
+
+    public sealed class CatalogIndex
+    {
+        private static readonly IReadOnlyList<RecipeInfo> NoRecipes = new RecipeInfo[0];
+        private readonly Dictionary<string, ItemInfo> _items = new Dictionary<string, ItemInfo>();
+        private readonly Dictionary<string, List<RecipeInfo>> _byIngredient = new Dictionary<string, List<RecipeInfo>>();
+        private readonly Dictionary<string, List<RecipeInfo>> _byResult = new Dictionary<string, List<RecipeInfo>>();
+
+        public Catalog Catalog { get; }
+        public IReadOnlyList<RecipeInfo> Recipes => Catalog.Recipes;
+        public bool IsEmpty => Catalog.Recipes.Count == 0;
+
+        public CatalogIndex(Catalog catalog)
+        {
+            Catalog = catalog ?? new Catalog();
+            if (Catalog.Items == null) Catalog.Items = new List<ItemInfo>();
+            if (Catalog.Recipes == null) Catalog.Recipes = new List<RecipeInfo>();
+
+            foreach (var item in Catalog.Items)
+                if (item != null && item.Id != null) _items[item.Id] = item;
+
+            Catalog.Recipes.RemoveAll(r => r == null || r.Result == null);
+            foreach (var r in Catalog.Recipes)
+            {
+                if (r.Ingredients == null) r.Ingredients = new List<string>();
+                if (r.NeedMax == null) r.NeedMax = new List<string>();
+                Add(_byResult, r.Result, r);
+                foreach (var ing in r.Ingredients.Distinct()) Add(_byIngredient, ing, r);
+            }
+        }
+
+        private static void Add(Dictionary<string, List<RecipeInfo>> d, string key, RecipeInfo r)
+        {
+            if (key == null) return;
+            if (!d.TryGetValue(key, out var list)) d[key] = list = new List<RecipeInfo>();
+            list.Add(r);
+        }
+
+        public ItemInfo Item(string id) => id != null && _items.TryGetValue(id, out var i) ? i : null;
+
+        public string NameOf(string id)
+        {
+            var i = Item(id);
+            return i != null && !string.IsNullOrWhiteSpace(i.Name) ? i.Name : Prettify(id);
+        }
+
+        public bool IsPassive(string id) => Item(id)?.Passive ?? false;
+        public bool IsResult(string id) => id != null && _byResult.ContainsKey(id);
+        public IReadOnlyList<RecipeInfo> RecipesUsing(string id) => id != null && _byIngredient.TryGetValue(id, out var l) ? l : NoRecipes;
+        public IReadOnlyList<RecipeInfo> RecipesProducing(string id) => id != null && _byResult.TryGetValue(id, out var l) ? l : NoRecipes;
+        public string KindOf(RecipeInfo r) => r.Ingredients.Count(i => !IsPassive(i)) >= 2 ? "Union" : "Evolution";
+        public string GroupOf(RecipeInfo r) => Item(r.Result)?.Group ?? "BASE";
+
+        public static string Prettify(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return "?";
+            var words = id.ToLowerInvariant().Split(new[] { '_' }, StringSplitOptions.RemoveEmptyEntries);
+            return string.Join(" ", words.Select(w => char.ToUpperInvariant(w[0]) + w.Substring(1)));
+        }
+    }
+
+    public static class EvolutionLogic
+    {
+        private static readonly Dictionary<string, HeldItem> NoneHeld = new Dictionary<string, HeldItem>();
+
+        public static Dictionary<string, HeldItem> HeldMap(IEnumerable<HeldItem> held)
+        {
+            var map = new Dictionary<string, HeldItem>();
+            if (held != null)
+                foreach (var h in held)
+                    if (h != null && h.Id != null) map[h.Id] = h;
+            return map;
+        }
+
+        /// <summary>
+        /// Results you already have: anything held that is an evolution, plus every evolution it was built
+        /// from (holding SILVERWIND3 means Festive Winds is done too, even though you no longer hold it).
+        /// </summary>
+        public static HashSet<string> CompletedResults(CatalogIndex idx, IDictionary<string, HeldItem> held)
+        {
+            var done = new HashSet<string>();
+            if (held == null) return done;
+            var queue = new Queue<string>(held.Keys.Where(idx.IsResult));
+            while (queue.Count > 0)
+            {
+                var id = queue.Dequeue();
+                if (!done.Add(id)) continue;
+                foreach (var r in idx.RecipesProducing(id))
+                    foreach (var ing in r.Ingredients)
+                        if (idx.IsResult(ing) && !done.Contains(ing)) queue.Enqueue(ing);
+            }
+            return done;
+        }
+
+        public static RecipeView Evaluate(CatalogIndex idx, RecipeInfo r, IDictionary<string, HeldItem> held, HashSet<string> completed = null)
+        {
+            held = held ?? NoneHeld;
+            var view = new RecipeView
+            {
+                Recipe = r,
+                Name = idx.NameOf(r.Result),
+                Kind = idx.KindOf(r),
+                Group = idx.GroupOf(r),
+                Completed = completed != null ? completed.Contains(r.Result) : held.ContainsKey(r.Result),
+            };
+            foreach (var id in r.Ingredients)
+            {
+                bool needsMax = r.NeedMax.Contains(id);
+                bool have = held.TryGetValue(id, out var h);
+                int itemMax = idx.Item(id)?.MaxLevel ?? 0;
+                view.Parts.Add(new Part
+                {
+                    Id = id,
+                    Name = idx.NameOf(id),
+                    NeedsMax = needsMax,
+                    State = !have ? PartState.Missing : (needsMax && !h.IsMax ? PartState.NeedsLevels : PartState.Done),
+                    Level = have ? h.Level : 0,
+                    MaxLevel = have && h.MaxLevel > 0 ? h.MaxLevel : itemMax,
+                });
+            }
+            return view;
+        }
+
+        /// <summary>Every recipe judged against what you hold (Grimoire).</summary>
+        public static List<RecipeView> EvaluateAll(CatalogIndex idx, IDictionary<string, HeldItem> held)
+        {
+            var completed = CompletedResults(idx, held);
+            return idx.Recipes.Select(r => Evaluate(idx, r, held, completed)).ToList();
+        }
+
+        /// <summary>Evolutions you can work toward: you hold at least one ingredient and haven't made it yet. Closest first.</summary>
+        public static List<RecipeView> InReach(CatalogIndex idx, IDictionary<string, HeldItem> held)
+        {
+            return EvaluateAll(idx, held)
+                .Where(v => !v.Completed && v.Owned > 0)
+                .OrderBy(v => v.Missing)
+                .ThenBy(v => v.Leveling)
+                .ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        /// <summary>What taking <paramref name="offered"/> does for each recipe it feeds into. Best first.</summary>
+        public static List<OptionHint> HintsFor(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held)
+        {
+            held = held ?? NoneHeld;
+            var completed = CompletedResults(idx, held);
+            var hints = new List<OptionHint>();
+            foreach (var r in idx.RecipesUsing(offered))
+            {
+                if (completed.Contains(r.Result)) continue;
+                var view = Evaluate(idx, r, held, completed);
+                var others = view.Parts.Where(p => p.Id != offered).ToList();
+                int othersOwned = others.Count(p => p.State != PartState.Missing);
+                bool completes = othersOwned == others.Count;
+
+                var still = new List<string>();
+                if (completes)
+                {
+                    var self = view.Parts.First(p => p.Id == offered);
+                    if (self.NeedsMax && !MaxAfterTaking(idx, offered, held)) still.Add(self.Name);
+                    still.AddRange(others.Where(p => p.State == PartState.NeedsLevels).Select(p => p.Name));
+                }
+
+                hints.Add(new OptionHint
+                {
+                    View = view,
+                    Completes = completes,
+                    Others = others,
+                    StillLeveling = still,
+                    Score = othersOwned * 10 - others.Count + (completes ? 100 : 0) - still.Count,
+                });
+            }
+            return hints.OrderByDescending(h => h.Score).ThenBy(h => h.View.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+
+        /// <summary>Whether taking one level of the item leaves it at max level.</summary>
+        private static bool MaxAfterTaking(CatalogIndex idx, string id, IDictionary<string, HeldItem> held)
+        {
+            if (held.TryGetValue(id, out var h))
+                return h.IsMax || (h.MaxLevel > 0 && h.Level + 1 >= h.MaxLevel);
+            int max = idx.Item(id)?.MaxLevel ?? 0;
+            return max > 0 && max <= 1;
+        }
+    }
+}

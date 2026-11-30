@@ -1,0 +1,12 @@
+# Build output
+bin/
+obj/
+dist/
+tools/cache/
+*.user
+.vs/
+
+# Personal files that live next to the repo
+*.xlsx
+*.xlsm
+*.csv
