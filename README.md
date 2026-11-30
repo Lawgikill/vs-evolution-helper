@@ -25,7 +25,9 @@ All recipes are read from the game itself, so every DLC you own is included and 
 3. On the **Setup** tab, click **Install**.
 4. Click **▶ Play**. The very first start shows a black MelonLoader window for 1–3 minutes while it sets itself up. That's normal, and later starts are quick.
 
-From then on, open the app and press **Play** whenever you want to play. It updates itself and the mod automatically.
+From then on, open the app and press **Play** whenever you want to play.
+
+**Updates:** the app checks for a new version when it starts and every 2 hours while it's open. When it finds one, a popup shows what's new. Click **Update now**, or, if you're in the middle of a run, **Update when I close the game**. To skip the popup and always update right away, tick **Install updates without asking** on the Setup tab.
 
 ## If something goes wrong
 

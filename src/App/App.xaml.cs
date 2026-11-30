@@ -36,7 +36,8 @@ namespace VSEvolutionHelper
                 return;
             }
 
-            if (!AcquireSingleInstance(args.Updated))
+            // Screenshot runs (testing) may run next to the real app; everything else is single-instance.
+            if (args.SnapshotDir == null && !AcquireSingleInstance(args.Updated))
             {
                 ActivateOtherInstance();
                 Shutdown();
@@ -49,13 +50,15 @@ namespace VSEvolutionHelper
             if (args.GameDir != null) settings.GamePathOverride = args.GameDir;
             var session = new Session(Dispatcher);
             var controller = new AppController(settings, session);
+            if (args.CheckEverySeconds.HasValue) controller.UpdateInterval = TimeSpan.FromSeconds(args.CheckEverySeconds.Value);
+            if (args.Updated) controller.SetBanner($"Updated to version {BuildInfo.Version}.");
 
             var window = new MainWindow(controller);
             MainWindow = window;
             window.Show();
 
             if (args.Demo) Dev.InjectDemo(session);
-            else
+            else if (args.SnapshotDir == null)
             {
                 _pipe = new PipeServer(session);
                 _pipe.Start();

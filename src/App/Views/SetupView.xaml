@@ -44,7 +44,8 @@
                         <Button x:Name="CheckButton" Content="Check for updates" Click="Check_Click" Margin="0,0,8,6" />
                         <Button Content="Release page" Click="ReleasePage_Click" Margin="0,0,8,6" />
                     </WrapPanel>
-                    <CheckBox x:Name="AutoUpdate" Content="Install updates automatically" Margin="0,6,0,0" Click="AutoUpdate_Click" />
+                    <CheckBox x:Name="SilentUpdates" Content="Install updates without asking" Margin="0,6,0,0" Click="SilentUpdates_Click"
+                              ToolTip="Otherwise a popup shows what's new and lets you choose when to update" />
                 </StackPanel>
             </Border>
 

@@ -54,7 +54,7 @@ namespace VSEvolutionHelper.Views
             }
             ModHeadline.Foreground = !s.Installed || !s.Enabled ? Palette.Yellow : Palette.Text;
 
-            InstallButton.Content = !s.Installed ? "Install" : (m != null && Installer.UpdateAvailable(s, m)) ? "Update" : "Reinstall / repair";
+            InstallButton.Content = !s.Installed ? "Install" : _app.UpdateAvailable ? "Update" : "Reinstall / repair";
             InstallButton.IsEnabled = s.GameFound && !busy && !running;
             ToggleButton.Content = s.Enabled ? "Disable mod" : "Enable mod";
             ToggleButton.Visibility = s.MelonLoaderInstalled ? Visibility.Visible : Visibility.Collapsed;
@@ -85,14 +85,24 @@ namespace VSEvolutionHelper.Views
 
             // App
             AppHeadline.Text = $"VS Evolution Helper {Versions.Short(Versions.Current)}";
+            string checkedAt = _app.LastChecked.HasValue
+                ? $"Last checked at {_app.LastChecked.Value:t}; checks again every {Hours(_app.UpdateInterval)}."
+                : "";
             AppDetail.Text = m != null
-                ? (Updater.AppUpdateAvailable(m) ? $"Version {m.App.Version} is available." : "This is the latest version.")
+                ? (_app.UpdateAvailable ? $"Version {m.Version} is available. " : "This is the latest version. ") + checkedAt
                 : _app.UpdateError != null ? "Couldn't check for updates: " + _app.UpdateError : "Checking for updates…";
             CheckButton.IsEnabled = !busy;
-            AutoUpdate.IsChecked = _app.Settings.AutoUpdate;
+            SilentUpdates.IsChecked = _app.Settings.SilentUpdates;
         }
 
-        private async void Install_Click(object sender, RoutedEventArgs e) => await _app.InstallAsync();
+        private async void Install_Click(object sender, RoutedEventArgs e)
+        {
+            if (_app.Status.Installed && _app.UpdateAvailable) await _app.ApplyUpdateAsync();
+            else await _app.InstallAsync();
+        }
+
+        private static string Hours(TimeSpan t) =>
+            t.TotalHours >= 1 ? (t.TotalHours == 1 ? "hour" : $"{t.TotalHours:0.#} hours") : $"{Math.Max(1, (int)t.TotalMinutes)} min";
 
         private async void Toggle_Click(object sender, RoutedEventArgs e) => await _app.SetEnabledAsync(!_app.Status.Enabled);
 
@@ -122,9 +132,9 @@ namespace VSEvolutionHelper.Views
         private async void Check_Click(object sender, RoutedEventArgs e) => await _app.CheckForUpdatesAsync(automatic: false);
         private void ReleasePage_Click(object sender, RoutedEventArgs e) => Open(Updater.ReleasesPage);
 
-        private void AutoUpdate_Click(object sender, RoutedEventArgs e)
+        private void SilentUpdates_Click(object sender, RoutedEventArgs e)
         {
-            _app.Settings.AutoUpdate = AutoUpdate.IsChecked == true;
+            _app.Settings.SilentUpdates = SilentUpdates.IsChecked == true;
             _app.Settings.Save();
         }
 

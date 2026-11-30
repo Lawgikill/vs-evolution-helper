@@ -70,6 +70,9 @@ namespace VSEvolutionHelper.Core
     internal sealed class Settings
     {
         public string GamePathOverride { get; set; }
+        /// <summary>Install updates as soon as they are found, without the popup.</summary>
+        public bool SilentUpdates { get; set; }
+        /// <summary>Unused since 0.3.0 (updates are announced with a popup); kept so older settings files load.</summary>
         public bool AutoUpdate { get; set; } = true;
         public bool AlwaysOnTop { get; set; }
         public double? Left { get; set; }

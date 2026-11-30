@@ -21,6 +21,7 @@ namespace VSEvolutionHelper
             Setup.Attach(app);
             app.Changed += RenderHeader;
             app.Session.Changed += _ => RenderHeader();
+            app.UpdateFound += ShowUpdateDialog;
             Loaded += (s, e) =>
             {
                 app.Start();
@@ -57,7 +58,7 @@ namespace VSEvolutionHelper
 
             Banner.Visibility = _app.Banner == null ? Visibility.Collapsed : Visibility.Visible;
             BannerText.Text = _app.Banner ?? "";
-            BannerButton.Visibility = _app.BannerOffersAppUpdate ? Visibility.Visible : Visibility.Collapsed;
+            BannerButton.Visibility = _app.BannerOffersUpdate ? Visibility.Visible : Visibility.Collapsed;
             BannerButton.IsEnabled = !_app.Busy;
         }
 
@@ -75,7 +76,29 @@ namespace VSEvolutionHelper
             _app.Settings.Save();
         }
 
-        private async void BannerButton_Click(object sender, RoutedEventArgs e) => await _app.UpdateAppAsync();
+        private void BannerButton_Click(object sender, RoutedEventArgs e) => ShowUpdateDialog();
+
+        private Views.UpdateDialog _updateDialog;
+
+        /// <summary>
+        /// The "update available" popup. While the game is running it opens without taking focus,
+        /// so it never pulls you out of a run.
+        /// </summary>
+        internal void ShowUpdateDialog()
+        {
+            if (_app.Latest == null || !_app.UpdateAvailable) return;
+            if (_updateDialog != null) { _updateDialog.Activate(); return; }
+            bool ownerUsable = IsVisible && WindowState != WindowState.Minimized;
+            _updateDialog = new Views.UpdateDialog(_app)
+            {
+                Owner = ownerUsable ? this : null,
+                WindowStartupLocation = ownerUsable ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
+                ShowActivated = !_app.Status.GameRunning,
+            };
+            _updateDialog.Closed += (s, e) => _updateDialog = null;
+            Log.Info($"Showing the update popup for {_app.Latest.Version}");
+            _updateDialog.Show();
+        }
         private void BannerClose_Click(object sender, RoutedEventArgs e) => _app.SetBanner(null);
 
         private void RestorePlacement()

@@ -21,6 +21,7 @@ namespace VSEvolutionHelper
         public bool Demo;           // --demo: show a made-up run
         public string SnapshotDir;  // --snapshot <dir>: save each tab as PNG, then exit
         public bool PortableDotnet; // --portable-dotnet: with --cli install, install the private .NET runtime even if .NET 6 is on the system
+        public int? CheckEverySeconds; // --check-every <seconds>: update-check interval (testing; default 2 hours)
 
         public static CommandLine Parse(string[] args)
         {
@@ -37,6 +38,7 @@ namespace VSEvolutionHelper
                     case "--demo": c.Demo = true; break;
                     case "--snapshot": c.SnapshotDir = Next(); break;
                     case "--portable-dotnet": c.PortableDotnet = true; break;
+                    case "--check-every": if (int.TryParse(Next(), out var secs) && secs > 0) c.CheckEverySeconds = secs; break;
                 }
             }
             return c;
@@ -133,13 +135,16 @@ namespace VSEvolutionHelper
                 await Task.Delay(400);
                 Save(window, Path.Combine(dir, names[i] + ".png"));
             }
+            foreach (var popup in Application.Current.Windows.OfType<Views.UpdateDialog>().ToList())
+                Save(popup, Path.Combine(dir, "update-popup.png"));
             Log.Info("Snapshots written to " + dir);
         }
 
         private static void Save(Window window, string path)
         {
             var content = (FrameworkElement)window.Content;
-            int w = (int)Math.Ceiling(content.ActualWidth), h = (int)Math.Ceiling(content.ActualHeight);
+            int w = (int)Math.Ceiling(content.ActualWidth + content.Margin.Left + content.Margin.Right);
+            int h = (int)Math.Ceiling(content.ActualHeight + content.Margin.Top + content.Margin.Bottom);
             var background = new DrawingVisual();
             using (var dc = background.RenderOpen())
                 dc.DrawRectangle(window.Background, null, new Rect(0, 0, w, h));
