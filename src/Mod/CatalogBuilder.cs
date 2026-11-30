@@ -192,20 +192,29 @@ namespace EvolutionHelper
         }
 
         private static readonly Regex LooksLikeId = new Regex("^[A-Z0-9_]+$");
+        private static readonly string[] DlcPrefixes = { "FB_", "TP_", "MS_", "C1_", "EME_", "LEM_", "EX_" };
 
-        /// <summary>The name the player sees, in the game's language; falls back to the data's English name.</summary>
+        /// <summary>
+        /// The name the player sees. Tries the game's translation first (it only answers with a placeholder such as
+        /// "lang/weaponLang/{WHIP}name" in some contexts), then the data's English name, then a tidied-up id.
+        /// </summary>
         private static string DisplayName(WeaponData d, WeaponType type, string id)
         {
-            var name = Translate(d, () => d.GetLocalizedNameTerm(type)) ?? d.name;
-            name = (name ?? string.Empty).Trim();
-            if (name.Length == 0 || (LooksLikeId.IsMatch(name) && name.Contains('_'))) return CatalogIndex.Prettify(id);
+            var name = (Translate(d, () => d.GetLocalizedNameTerm(type)) ?? d.name ?? string.Empty).Trim();
+            if (name.Length == 0 || IsPlaceholder(name) || (LooksLikeId.IsMatch(name) && (name.Contains('_') || name == id)))
+            {
+                var bare = id;
+                foreach (var p in DlcPrefixes)
+                    if (bare.StartsWith(p, StringComparison.Ordinal) && bare.Length > p.Length) { bare = bare.Substring(p.Length); break; }
+                return CatalogIndex.Prettify(bare);
+            }
             return name;
         }
 
         private static string Description(WeaponData d, WeaponType type)
         {
             var text = Translate(d, () => d.GetLocalizedDescriptionTerm(type)) ?? d.description;
-            return string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+            return string.IsNullOrWhiteSpace(text) || IsPlaceholder(text) ? null : text.Trim();
         }
 
         private static string Translate(WeaponData d, Func<string> term)
@@ -215,10 +224,16 @@ namespace EvolutionHelper
                 var t = term();
                 if (string.IsNullOrEmpty(t)) return null;
                 var s = d.GetTranslation(t);
-                return string.IsNullOrWhiteSpace(s) || s == t ? null : s;
+                return string.IsNullOrWhiteSpace(s) || s == t || IsPlaceholder(s) ? null : s;
             }
             catch { return null; }
         }
+
+        /// <summary>What the localization system returns for a missing term, e.g. "lang/weaponLang/{WHIP}name".</summary>
+        private static bool IsPlaceholder(string s) =>
+            s.StartsWith("lang/", StringComparison.OrdinalIgnoreCase) ||
+            s.IndexOf("Lang/", StringComparison.Ordinal) >= 0 ||
+            (s.IndexOf('{') >= 0 && s.IndexOf('}') > s.IndexOf('{'));
 
         private static string GameVersion()
         {

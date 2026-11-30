@@ -58,8 +58,12 @@ namespace VSEvolutionHelper.Views
             NoneInReach.Visibility = reach.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var heldItems = state.Held ?? new System.Collections.Generic.List<HeldItem>();
-            Weapons.ItemsSource = heldItems.Where(h => !idx.IsPassive(h.Id)).Select(h => Vm.Held(idx, h)).ToList();
-            Passives.ItemsSource = heldItems.Where(h => idx.IsPassive(h.Id)).Select(h => Vm.Held(idx, h)).ToList();
+            var weapons = heldItems.Where(h => !idx.IsPassive(h.Id)).Select(h => Vm.Held(idx, h)).ToList();
+            var passives = heldItems.Where(h => idx.IsPassive(h.Id)).Select(h => Vm.Held(idx, h)).ToList();
+            Weapons.ItemsSource = weapons;
+            Passives.ItemsSource = passives;
+            NoWeapons.Visibility = weapons.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            NoPassives.Visibility = passives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void ShowStatus(string title, string text)

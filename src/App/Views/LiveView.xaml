@@ -27,8 +27,10 @@
                 <TextBlock Text="YOUR BUILD" Style="{StaticResource SectionHeader}" />
                 <TextBlock Text="Weapons" Foreground="{StaticResource Muted}" FontSize="11" />
                 <ItemsControl x:Name="Weapons" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                <TextBlock x:Name="NoWeapons" Text="None yet" Foreground="{StaticResource Muted}" Margin="0,2,0,0" />
                 <TextBlock Text="Passives" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0" />
                 <ItemsControl x:Name="Passives" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                <TextBlock x:Name="NoPassives" Text="None yet" Foreground="{StaticResource Muted}" Margin="0,2,0,0" />
             </StackPanel>
 
         </StackPanel>
