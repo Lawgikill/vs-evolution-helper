@@ -61,27 +61,40 @@ namespace EvolutionHelper
         {
             var lines = new List<string>();
             if (idx == null) return lines;
+            // The companion's formula: [icon] Item + [icon] Item = [icon] Result, coloured the same way.
             foreach (var h in EvolutionLogic.HintsFor(idx, offered, held, availability))
             {
-                var result = h.View.Name + IconAtlas.Tag(h.View.Recipe.Result);
-                if (h.Ready)
-                {
-                    lines.Add($"<color={CardGold}>Ready to evolve -> {result}</color>");
-                }
-                else if (h.Completes)
-                {
-                    var maxes = string.Join(", ", h.StillLeveling.Select(p =>
-                        p.Name + IconAtlas.Tag(p.Id) + (p.MaxLevel > 1 ? $" to Level {p.MaxLevel}" : "")));
-                    lines.Add($"<color={CardGold}>Max {maxes} -> {result}</color>");
-                }
-                else
-                {
-                    var parts = new List<string> { h.Offered.Name + IconAtlas.Tag(h.Offered.Id) };
-                    parts.AddRange(h.Others.Select(p => $"<color={CardColor(p.State)}>{p.Name}</color>{IconAtlas.Tag(p.Id)}"));
-                    lines.Add($"{string.Join(" + ", parts)} -> {result}");
-                }
+                var parts = new List<string> { CardItem(h.Offered, isChoice: true) };
+                parts.AddRange(h.Others.Select(p => CardItem(p, isChoice: false)));
+                var result = Icon(h.View.Recipe.Result) + h.View.Name;
+                if (h.Completes) result = $"<color={CardGold}>{result}</color>";
+                lines.Add($"{string.Join(" + ", parts)} = {result}");
             }
             return lines;
+        }
+
+        private static string Icon(string id)
+        {
+            var tag = IconAtlas.Tag(id).Trim();
+            return tag.Length == 0 ? "" : tag + " ";
+        }
+
+        /// <summary>One ingredient like the companion's boxes: the choice itself plain (or with its level if held),
+        /// others green (have) / yellow with level (needs levels) / red with "max" if it must be maxed (missing).</summary>
+        private static string CardItem(Part p, bool isChoice)
+        {
+            var text = Icon(p.Id) + p.Name;
+            switch (p.State)
+            {
+                case PartState.Done:
+                    return isChoice ? text : $"<color={CardGreen}>{text}</color>";
+                case PartState.NeedsLevels:
+                    var lv = p.Level > 0 && p.MaxLevel > 0 ? $" {p.Level}/{p.MaxLevel}" : "";
+                    return $"<color={CardYellow}>{text}{lv}</color>";
+                default:
+                    if (isChoice) return text;
+                    return $"<color={CardRed}>{text}{(p.NeedsMax ? " \u00B7 max" : "")}</color>";
+            }
         }
 
         private static string CardColor(PartState state) =>

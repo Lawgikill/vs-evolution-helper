@@ -69,6 +69,8 @@ namespace EvolutionHelper
                 var result = new List<string>();
                 for (int i = 0; i < store.Count; i++)
                     if (seen.Add(store[i].Weapon)) result.Add(store[i].Weapon.ToString());
+                // Empty outside a run (e.g. at the menu): that means "unknown", not "nothing can show up".
+                if (result.Count == 0) return null;
                 if (!_loggedPool)
                 {
                     _loggedPool = true;

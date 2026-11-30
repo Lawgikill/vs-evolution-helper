@@ -8,10 +8,9 @@
 
 ## What you get
 
-- **On every level-up card in the game**, a line for each evolution that choice moves forward, with the game's item icons:
-  - `Max Whip to Level 8 -> Bloody Tear`: you'll have every ingredient, so only that leveling is left.
-  - `Ready to evolve -> Bloody Tear`: everything's in place; the next chest evolves it.
-  - `Empty Tome + Globus -> Nitesco`: what's still missing (red), what you have (green) and what needs levels (yellow).
+- **On every level-up card in the game**, a line for each evolution that choice moves forward, written like the companion's formulas with the game's item icons:
+  - `Whip 5/8 + Hollow Heart = Bloody Tear`: the result is gold when this choice gives you every ingredient, so only leveling is left.
+  - `Spinach + Fire Wand · max = Hellfire`: what's still missing (red, with `· max` if it must be maxed), what you have (green) and what needs levels (yellow).
   - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character).
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.

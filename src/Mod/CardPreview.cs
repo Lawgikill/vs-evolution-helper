@@ -38,7 +38,8 @@ namespace EvolutionHelper
             ("Magic Wand", "Fires 1 more projectile."),
             ("Hollow Heart", "Max Health increases by 20%."),
             ("Empty Tome", "[All] Cooldown reduced by 8%."),
-            ("Cross", "Aims at nearest enemy, has boomerang effect."),
+            // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
+            ("Spinach", "Raises inflicted damage by 10%."),
             // Too long to leave room for a full-size hint: exercises the last-resort path.
             ("Clock Lancet", "Chance to freeze enemies in time. Frozen enemies take extra damage and move slower for a while after thawing."),
         };
