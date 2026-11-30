@@ -31,6 +31,7 @@ namespace EvolutionHelper
             public int Index;
             public string Offered;
             public List<RichText.CardHint> Lines;
+            public string Description; // the game's own text, without hints
         }
 
         /// <summary>How the game had sized a description before we touched it.</summary>
@@ -47,6 +48,12 @@ namespace EvolutionHelper
         private static int _cardsLogged;
         private static int _previewLogged;
         private static int _measuresLogged;
+        /// <summary>Some card on the open page couldn't show all its hints at full size: make the cards taller.
+        /// Stays set until the page closes, so the layout doesn't flip back and forth.</summary>
+        private static bool _pageNeedsRoom;
+
+        private static string HintSizeTag(float size) =>
+            $"<size={size.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}>";
 
         public static void OnCardFilled(LevelUpItemUI ui, WeaponType type, int index)
         {
@@ -63,10 +70,10 @@ namespace EvolutionHelper
                 onScreen.Add(id);
                 lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen));
             }
-            var card = new Card { Ui = ui, Index = index, Offered = id, Lines = lines };
+            var card = new Card { Ui = ui, Index = index, Offered = id, Lines = lines, Description = ui._Description?.text };
             Cards[ui.Pointer] = card;
             RestoreSizing(ui._Description);
-            if (lines != null && lines.Count > 0) Apply(ui._Description, lines);
+            if (lines != null && lines.Count > 0 && !Apply(ui._Description, lines)) _pageNeedsRoom = true;
         }
 
         /// <summary>The card now shows something that isn't a weapon or passive (gold, chicken, limit break).</summary>
@@ -85,13 +92,14 @@ namespace EvolutionHelper
         /// <summary>
         /// Appends as many hint lines as fit at the description's normal size. Also used by the card preview.
         /// </summary>
-        public static void Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false)
+        /// <returns>False if hint lines had to be left out or shrunk, i.e. the card could use more room.</returns>
+        public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false)
         {
-            if (tmp == null || lines == null || lines.Count == 0) return;
+            if (tmp == null || lines == null || lines.Count == 0) return true;
             var text = tmp.text ?? string.Empty;
-            if (text.Contains(Marker)) return;
+            if (text.Contains(Marker)) return true;
 
-            var description = text.TrimEnd();
+            var description = TrimTrailingBreaks(text);
             var key = tmp.Pointer;
             if (!Original.ContainsKey(key)) Original[key] = new Sizing { AutoSize = tmp.enableAutoSizing, FontSize = tmp.fontSize, SpriteAsset = tmp.spriteAsset };
             if (IconAtlas.Primary != null) tmp.spriteAsset = IconAtlas.Primary; // so <sprite name="…"> finds item icons
@@ -114,7 +122,7 @@ namespace EvolutionHelper
                 if (hidden > 0 && showMore) block.Add($"<color={RichText.CardGrey}>+{hidden} more</color>");
                 // Absolute size so hints match across cards; the card's own line spacing is very tight, so hint lines
                 // (and the gap above them) get a little more air.
-                return description + $"<size={atSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}>" +
+                return description + HintSizeTag(atSize) +
                        $"<line-height={HintLineHeight}%>\n" + Marker + string.Join("\n", block) + "</link></line-height></size>";
             }
             // Measured by laying the candidate out in the real text box: TMP's preferred-height estimate runs high
@@ -141,6 +149,7 @@ namespace EvolutionHelper
                 }
             }
             bool fits = chosen != null;
+            bool complete = fits && shownLines >= Math.Min(Math.Max(1, Mod.CardLines.Value), lines.Count);
             if (!fits)
             {
                 shownLines = 1;
@@ -166,6 +175,17 @@ namespace EvolutionHelper
                                 $"overflowing {tmp.isTextOverflowing}, truncated {tmp.isTextTruncated}");
                 MelonLogger.Msg($"[{tag}] text: {chosen.Replace("\n", "\\n")}");
             }
+            return complete;
+        }
+
+        /// <summary>The game ends some descriptions with "&lt;br&gt;" (weapon level-ups): an empty line that left too
+        /// little room, so those cards fell back to the smallest hint size.</summary>
+        internal static string TrimTrailingBreaks(string text)
+        {
+            var s = (text ?? string.Empty).TrimEnd();
+            while (s.EndsWith("<br>", StringComparison.OrdinalIgnoreCase) || s.EndsWith("<br/>", StringComparison.OrdinalIgnoreCase))
+                s = s.Substring(0, s.LastIndexOf('<')).TrimEnd();
+            return s;
         }
 
         /// <summary>Widths in this text box, per point of font size, for laying formulas out in columns.</summary>
@@ -185,14 +205,15 @@ namespace EvolutionHelper
             var m = new RichText.CardMetrics { BoxWidth = boxWidth > 1 ? boxWidth : 600f };
             float zeros = Span("0000000000", 0, 9);
             m.CharPerPt = zeros > 0 ? zeros / 9f / at : 0.6f;
-            string icon = null;
+            // Icons differ in width (their sprites' shapes): columns allow for the widest one on this card.
+            var icons = new HashSet<string>();
             foreach (var h in hints)
                 foreach (var c in h.Cells)
-                    if (icon == null && c.Icon.Length > 0) icon = c.Icon;
-            if (icon != null)
+                    if (c.Icon.Length > 0) icons.Add(c.Icon);
+            foreach (var icon in icons)
             {
                 float iconSpan = Span(icon + "0", 0, 2); // sprite, space, then the "0"
-                m.IconPerPt = iconSpan > 0 ? iconSpan / at : 1.6f;
+                m.IconPerPt = Math.Max(m.IconPerPt, iconSpan > 0 ? iconSpan / at : 1.6f);
             }
             try { if (tmp.font != null && !tmp.font.HasCharacter('…', true, false)) m.Ellipsis = "."; }
             catch { m.Ellipsis = "."; }
@@ -215,7 +236,7 @@ namespace EvolutionHelper
             try
             {
                 var gm = GM.Core;
-                if (gm == null || !gm.IsLevelUpPageOpen) { Cards.Clear(); return; }
+                if (gm == null || !gm.IsLevelUpPageOpen) { Cards.Clear(); _pageNeedsRoom = false; CardHeights.RestoreLuck(); return; }
                 List<IntPtr> dead = null;
                 foreach (var (ptr, card) in Cards)
                 {
@@ -224,15 +245,37 @@ namespace EvolutionHelper
                     if (card.Lines == null || card.Lines.Count == 0 || tmp == null) continue;
                     if ((tmp.text ?? string.Empty).Contains(Marker)) continue;
                     // The game rewrote the description: give it back its own sizing, then add the hints again.
+                    card.Description = tmp.text;
                     RestoreSizing(tmp);
-                    Apply(tmp, card.Lines);
+                    if (!Apply(tmp, card.Lines)) _pageNeedsRoom = true;
                 }
                 if (dead != null) foreach (var p in dead) Cards.Remove(p);
+                if (Mod.AnnotateCards.Value) UpdateHeights();
             }
             catch (Exception ex)
             {
                 Cards.Clear();
                 LogOnce("Card annotation refresh failed: " + ex.Message);
+            }
+        }
+
+        /// <summary>Taller cards when the page has room; cards whose box changed get their hints laid out again.</summary>
+        private static void UpdateHeights()
+        {
+            var any = Cards.Values.FirstOrDefault(Alive);
+            var page = any?.Ui._page;
+            if (page == null) return;
+            var luck = page._luck != null ? page._luck.GetComponent<TMP_Text>() : null;
+            var changed = CardHeights.Update(page.Container, luck, grow: _pageNeedsRoom);
+            if (changed == null) return;
+            foreach (var ui in changed)
+            {
+                if (!Cards.TryGetValue(ui.Pointer, out var card) || card.Lines == null || card.Lines.Count == 0) continue;
+                var tmp = ui._Description;
+                if (tmp == null || card.Description == null) continue;
+                RestoreSizing(tmp);
+                tmp.text = card.Description;
+                if (!Apply(tmp, card.Lines)) _pageNeedsRoom = true;
             }
         }
 

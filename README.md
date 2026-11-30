@@ -12,6 +12,7 @@
   - `Whip 5/8 + Hollow Heart = Bloody Tear`: the result is gold when this choice gives you every ingredient, so only leveling is left.
   - `Spinach + Fire Wand · max = Hellfire`: what's still missing (red, with `· max` if it must be maxed), what you have (green) and what needs levels (yellow).
   - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character).
+  - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
   - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
@@ -63,6 +64,15 @@ dotnet build src/Mod/EvolutionHelper.Mod.csproj -c Release -p:Deploy=true   # al
 dotnet build src/App/VSEvolutionHelper.App.csproj -c Release
 ```
 Pass `-p:GamePath="D:\...\Vampire Survivors"` if the game isn't in the default Steam folder.
+
+### Testing in the game
+Create one of these files in the game's `UserData` folder while it runs (the mod picks it up within a second and deletes it):
+| File | Does |
+|---|---|
+| `EvolutionHelper.preview` | Draws sample level-up cards with hints and saves `EvolutionHelper_preview.png`. May contain a hint line height in % to try, or `tall` for grown cards |
+| `EvolutionHelper.xp` | In a run, gives XP (default 20, or the number in the file) to reach a level-up |
+| `EvolutionHelper.shot` | Saves a screenshot as `EvolutionHelper_shot.png` |
+| `EvolutionHelper.layout` | Logs how the open level-up page lays out its cards (`MelonLoader\Latest.log`) |
 
 ### Release
 1. Bump `<Version>` in `Directory.Build.props`. Add the game's Steam build id to `tools/tested-builds.txt` once you've played on it.

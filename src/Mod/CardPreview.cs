@@ -27,6 +27,7 @@ namespace EvolutionHelper
         private static GameObject _root;
         private static RectTransform _column;
         private static int _frames;
+        private static bool _tall;
         private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines)> Pending = new();
 
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
@@ -37,7 +38,7 @@ namespace EvolutionHelper
             ("Whip", "Base Damage up by 5."),
             ("Magic Wand", "Fires 1 more projectile."),
             ("Bracer", "Base projectile speed up by 10%."), // several hints: shows the spacing between hint lines
-            ("Clover", "Luck up by 10%."), // several formulas, some with 3 ingredients
+            ("Attractorb", "Pickup range up by 50%."), // two formulas with the held Santa Water and Umbra
             // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
             // Too long to leave room for a full-size hint: exercises the last-resort path.
@@ -55,8 +56,15 @@ namespace EvolutionHelper
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 1f;
             if (!File.Exists(Trigger)) return;
-            // The trigger file may hold a hint line height (%) to try out.
-            try { if (int.TryParse(File.ReadAllText(Trigger).Trim(), out var lh) && lh > 0) CardAnnotator.HintLineHeight = lh; } catch { }
+            // The trigger file may hold a hint line height (%) to try out, or "tall" for cards grown like a page with room.
+            _tall = false;
+            try
+            {
+                var arg = File.ReadAllText(Trigger).Trim();
+                if (int.TryParse(arg, out var lh) && lh > 0) CardAnnotator.HintLineHeight = lh;
+                _tall = arg.Equals("tall", StringComparison.OrdinalIgnoreCase);
+            }
+            catch { }
             try { File.Delete(Trigger); } catch { }
             try { Build(); }
             catch (Exception ex) { MelonLogger.Warning("Card preview failed: " + ex); Cleanup(); }
@@ -69,7 +77,12 @@ namespace EvolutionHelper
             {
                 // Layout has run: the cards have their real sizes now, so the hints can be fitted like in a run.
                 if (_column != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_column);
-                foreach (var (text, lines) in Pending) CardAnnotator.Apply(text, lines, preview: true);
+                foreach (var (text, lines) in Pending)
+                {
+                    // Only the text box grows here (enough to check what fits), not the card behind it.
+                    if (_tall) text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, text.rectTransform.rect.height + CardHeights.MaxExtra);
+                    CardAnnotator.Apply(text, lines, preview: true);
+                }
                 Pending.Clear();
             }
             else if (_frames == 5) ScreenCapture.CaptureScreenshot(Output);
@@ -97,7 +110,7 @@ namespace EvolutionHelper
             var held = EvolutionLogic.HeldMap(new[]
             {
                 Held(idx, "Whip", 5), Held(idx, "Hollow Heart", 1), Held(idx, "Magic Wand", 1), Held(idx, "Empty Tome", 1),
-                Held(idx, "King Bible", 3), Held(idx, "Garlic", 2),
+                Held(idx, "King Bible", 3), Held(idx, "Garlic", 2), Held(idx, "Santa Water", 2), Held(idx, "Umbra", 1),
             }.Where(h => h != null));
 
             _root = new GameObject("EvolutionHelper.CardPreview");

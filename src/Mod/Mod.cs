@@ -68,6 +68,7 @@ namespace EvolutionHelper
             {
                 CatalogBuilder.Tick();
                 CardPreview.Tick();
+                DevTools.Tick();
                 var idx = CatalogBuilder.Index;
                 if (idx != null && CatalogBuilder.Version != _publishedCatalog)
                 {
