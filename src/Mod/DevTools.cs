@@ -14,7 +14,6 @@ namespace EvolutionHelper
     /// Developer aids, each started by creating a file in the game's UserData folder while it runs:
     ///   EvolutionHelper.shot    saves a screenshot as EvolutionHelper_shot.png
     ///   EvolutionHelper.layout  logs how the open level-up page lays out its cards
-    ///   EvolutionHelper.xp      gives the player XP in a run (the file may hold the amount), to reach a level-up
     /// </summary>
     internal static class DevTools
     {
@@ -44,18 +43,6 @@ namespace EvolutionHelper
                     MelonLogger.Msg("[dev] screenshot saved");
                 }
                 if (Take("EvolutionHelper.layout", out _)) DumpLevelUpLayout();
-                if (Take("EvolutionHelper.xp", out var amount))
-                {
-                    var player = GameState.MainPlayer();
-                    if (player == null) MelonLogger.Msg("[dev] xp: not in a run");
-                    else
-                    {
-                        float xp = float.TryParse(amount, System.Globalization.NumberStyles.Float,
-                            System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : 20f;
-                        player.AddXp(xp);
-                        MelonLogger.Msg($"[dev] gave {xp} xp");
-                    }
-                }
             }
             catch (Exception ex) { MelonLogger.Warning("[dev] " + ex.Message); }
         }

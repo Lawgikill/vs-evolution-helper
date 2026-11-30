@@ -70,7 +70,6 @@ Create one of these files in the game's `UserData` folder while it runs (the mod
 | File | Does |
 |---|---|
 | `EvolutionHelper.preview` | Draws sample level-up cards with hints and saves `EvolutionHelper_preview.png`. May contain a hint line height in % to try, or `tall` for grown cards |
-| `EvolutionHelper.xp` | In a run, gives XP (default 20, or the number in the file) to reach a level-up |
 | `EvolutionHelper.shot` | Saves a screenshot as `EvolutionHelper_shot.png` |
 | `EvolutionHelper.layout` | Logs how the open level-up page lays out its cards (`MelonLoader\Latest.log`) |
 
