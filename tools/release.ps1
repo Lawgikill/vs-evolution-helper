@@ -107,6 +107,10 @@ if ($DryRun) { Write-Host 'Dry run: nothing published.'; return }
 $assets = @($exe, $dll, (Join-Path $out 'manifest.json'))
 if ($uploadMl) { $assets += (Join-Path $out $ml.Asset) }
 if (-not $Notes) { $Notes = "VS Evolution Helper $tag" }
-gh release create $tag @assets --repo "$owner/$repo" --title "VS Evolution Helper $tag" --notes $Notes
+# Push first and tag the exact commit that was built (gh otherwise tags whatever the remote branch points at).
+git push origin HEAD
+if ($LASTEXITCODE) { throw 'git push failed' }
+$commit = (git rev-parse HEAD).Trim()
+gh release create $tag @assets --repo "$owner/$repo" --target $commit --title "VS Evolution Helper $tag" --notes $Notes
 if ($LASTEXITCODE) { throw 'gh release create failed' }
 Write-Host "Published https://github.com/$owner/$repo/releases/tag/$tag" -ForegroundColor Green
