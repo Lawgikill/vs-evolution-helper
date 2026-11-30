@@ -65,6 +65,11 @@ namespace VSEvolutionHelper
                     case "install":
                         await Installer.InstallAsync(dir ?? throw new InvalidOperationException("Game not found"), await Updater.FetchManifestAsync(), progress, args.PortableDotnet);
                         break;
+                    case "self-update":
+                        var latest = await Updater.FetchManifestAsync();
+                        if (Updater.AppUpdateAvailable(latest)) await Updater.SelfUpdateAsync(latest, progress);
+                        else Log.Info("App is up to date.");
+                        break;
                     case "uninstall": Installer.Uninstall(dir); break;
                     case "enable": Installer.SetEnabled(dir, true); break;
                     case "disable": Installer.SetEnabled(dir, false); break;
