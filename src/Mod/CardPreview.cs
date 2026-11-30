@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using EvolutionHelper.Shared;
 using Il2CppInterop.Runtime;
 using Il2CppTMPro;
 using Il2CppVampireSurvivors;
+using Il2CppVampireSurvivors.Graphics;
+using Il2CppVampireSurvivors.UI;
 using MelonLoader;
 using MelonLoader.Utils;
 using UnityEngine;
@@ -13,31 +16,39 @@ using UnityEngine.UI;
 namespace EvolutionHelper
 {
     /// <summary>
-    /// Developer aid: draws sample level-up cards through the real hint code (text, icons, line fitting) and saves a
-    /// screenshot, so formatting can be checked without playing to a level-up. Create
-    /// UserData\EvolutionHelper.preview while the game runs; the result is UserData\EvolutionHelper_preview.png.
+    /// Developer aid: draws level-up cards through the real hint code and saves a screenshot, so formatting can be
+    /// checked without playing to a level-up. Create UserData\EvolutionHelper.preview while the game runs; the result
+    /// is UserData\EvolutionHelper_preview.png. Uses copies of the game's own card prefab (its scripts removed, so the
+    /// copies only draw); falls back to look-alike cards if the prefab isn't loaded.
     /// </summary>
     internal static class CardPreview
     {
         private static float _nextCheck;
         private static GameObject _root;
+        private static RectTransform _column;
         private static int _frames;
+        private static readonly List<(TMP_Text Text, List<string> Lines)> Pending = new();
 
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
+
+        private static readonly (string Name, string Description)[] Samples =
+        {
+            ("Whip", "Base Damage up by 5."),
+            ("Magic Wand", "Fires 1 more projectile."),
+            ("Hollow Heart", "Max Health increases by 20%."),
+            ("Empty Tome", "[All] Cooldown reduced by 8%."),
+            ("Cross", "Aims at nearest enemy, has boomerang effect."),
+            // Too long to leave room for a full-size hint: exercises the last-resort path.
+            ("Clock Lancet", "Chance to freeze enemies in time. Frozen enemies take extra damage and move slower for a while after thawing."),
+        };
 
         public static void Tick()
         {
             if (_root != null)
             {
-                _frames++;
-                if (_frames == 4) ScreenCapture.CaptureScreenshot(Output);
-                else if (_frames >= 10)
-                {
-                    UnityEngine.Object.Destroy(_root);
-                    _root = null;
-                    MelonLogger.Msg("Card preview saved: " + Output);
-                }
+                try { Step(); }
+                catch (Exception ex) { MelonLogger.Warning("Card preview failed: " + ex); Cleanup(); }
                 return;
             }
             if (Time.unscaledTime < _nextCheck) return;
@@ -45,12 +56,33 @@ namespace EvolutionHelper
             if (!File.Exists(Trigger)) return;
             try { File.Delete(Trigger); } catch { }
             try { Build(); }
-            catch (Exception ex)
+            catch (Exception ex) { MelonLogger.Warning("Card preview failed: " + ex); Cleanup(); }
+        }
+
+        private static void Step()
+        {
+            _frames++;
+            if (_frames == 2)
             {
-                MelonLogger.Warning("Card preview failed: " + ex);
-                if (_root != null) UnityEngine.Object.Destroy(_root);
-                _root = null;
+                // Layout has run: the cards have their real sizes now, so the hints can be fitted like in a run.
+                if (_column != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_column);
+                foreach (var (text, lines) in Pending) CardAnnotator.Apply(text, lines, preview: true);
+                Pending.Clear();
             }
+            else if (_frames == 5) ScreenCapture.CaptureScreenshot(Output);
+            else if (_frames >= 12)
+            {
+                Cleanup();
+                MelonLogger.Msg("Card preview saved: " + Output);
+            }
+        }
+
+        private static void Cleanup()
+        {
+            if (_root != null) UnityEngine.Object.Destroy(_root);
+            _root = null;
+            _column = null;
+            Pending.Clear();
         }
 
         private static void Build()
@@ -58,89 +90,161 @@ namespace EvolutionHelper
             var idx = CatalogBuilder.EnsureBuilt();
             if (idx == null) { MelonLogger.Warning("Card preview: game data not loaded yet"); return; }
 
-            string Id(string name) => idx.Catalog.Items.FirstOrDefault(i => !i.Evolved && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase))?.Id;
-            HeldItem Held(string name, int level)
-            {
-                var id = Id(name);
-                if (id == null) return null;
-                int max = idx.Item(id)?.MaxLevel ?? 8;
-                return new HeldItem { Id = id, Level = Math.Min(level, max), MaxLevel = max, IsMax = level >= max };
-            }
-            // Roughly the run in the screenshot that prompted this: Whip 5/8 + Hollow Heart, Magic Wand maxed, Empty Tome.
+            // Roughly the runs in the screenshots that prompted this.
             var held = EvolutionLogic.HeldMap(new[]
             {
-                Held("Whip", 5), Held("Hollow Heart", 1), Held("Magic Wand", 8), Held("Empty Tome", 1),
-                Held("King Bible", 3), Held("Garlic", 2), Held("Clock Lancet", 2),
+                Held(idx, "Whip", 5), Held(idx, "Hollow Heart", 1), Held(idx, "Magic Wand", 1), Held(idx, "Empty Tome", 1),
+                Held(idx, "King Bible", 3), Held(idx, "Garlic", 2),
             }.Where(h => h != null));
 
-            var template = FindDescriptionTemplate();
             _root = new GameObject("EvolutionHelper.CardPreview");
             UnityEngine.Object.DontDestroyOnLoad(_root);
             var canvas = _root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 32000;
+            _frames = 0;
 
-            var samples = new[]
+            if (!BuildFromGamePrefab(idx, held)) BuildLookAlike(idx, held);
+        }
+
+        private static HeldItem Held(CatalogIndex idx, string name, int level)
+        {
+            var id = Id(idx, name);
+            if (id == null) return null;
+            int max = idx.Item(id)?.MaxLevel ?? 8;
+            return new HeldItem { Id = id, Level = Math.Min(level, max), MaxLevel = max, IsMax = level >= max };
+        }
+
+        private static string Id(CatalogIndex idx, string name) =>
+            idx.Catalog.Items.FirstOrDefault(i => !i.Evolved && string.Equals(i.Name, name, StringComparison.OrdinalIgnoreCase))?.Id;
+
+        // ---------------------------------------------------------------------------------- the game's own card
+
+        private static bool BuildFromGamePrefab(CatalogIndex idx, Dictionary<string, HeldItem> held)
+        {
+            LevelUpItemUI prefab = null;
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<LevelUpItemUI>()))
             {
-                ("Whip", "Base Damage up by 5."),
-                ("Hollow Heart", "Max Health increases by 20%."),
-                ("Empty Tome", "[All] Cooldown reduced by 8%."),
-                ("Spellbinder", "Increases duration of weapon effects by 10%."),
-                ("Gold Ring", "Gold Ring and Silver Ring together reduce the cooldown of weapons."),
-            };
-            float y = -20f;
-            foreach (var (name, description) in samples)
+                prefab = o.TryCast<LevelUpItemUI>();
+                if (prefab != null) break;
+            }
+            if (prefab == null) return false;
+
+            // Scale like the game's UI.
+            var scaler = _root.AddComponent<CanvasScaler>();
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<CanvasScaler>()))
             {
-                var id = Id(name);
+                var s = o.TryCast<CanvasScaler>();
+                if (s == null || !s.isActiveAndEnabled) continue;
+                scaler.uiScaleMode = s.uiScaleMode;
+                scaler.referenceResolution = s.referenceResolution;
+                scaler.screenMatchMode = s.screenMatchMode;
+                scaler.matchWidthOrHeight = s.matchWidthOrHeight;
+                scaler.scaleFactor = s.scaleFactor;
+                scaler.referencePixelsPerUnit = s.referencePixelsPerUnit;
+                MelonLogger.Msg($"Card preview: UI scale from '{s.gameObject.name}': mode {s.uiScaleMode}, reference {s.referenceResolution}, match {s.matchWidthOrHeight}");
+                break;
+            }
+
+            // A column the width of the level-up page's card container.
+            float width = 0f;
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<LevelUpPage>()))
+            {
+                var page = o.TryCast<LevelUpPage>();
+                if (page?.Container != null) { width = page.Container.rect.width; break; }
+            }
+            var prefabRect = prefab.GetComponent<RectTransform>();
+            if (width < 100f && prefabRect != null) width = prefabRect.rect.width;
+            if (width < 100f) width = 300f;
+
+            var holder = new GameObject("Column");
+            holder.SetActive(false); // the copies' scripts are removed before anything wakes up
+            _column = holder.AddComponent<RectTransform>();
+            _column.SetParent(_root.transform, false);
+            _column.anchorMin = _column.anchorMax = _column.pivot = new Vector2(0.5f, 0.5f);
+            _column.sizeDelta = new Vector2(width, 100f);
+            var layout = holder.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 4f;
+            layout.childControlWidth = true;
+            layout.childForceExpandWidth = true;
+            layout.childControlHeight = false;
+            layout.childForceExpandHeight = false;
+            holder.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            foreach (var (name, description) in Samples)
+            {
+                var id = Id(idx, name);
                 if (id == null) continue;
-                var tmp = MakeCard(_root.transform, template, name + IconAtlas.Tag(id), description, y);
-                CardAnnotator.Apply(tmp, RichText.CardLines(idx, id, held));
+                var copy = UnityEngine.Object.Instantiate(prefab.gameObject, _column);
+                var ui = copy.GetComponent<LevelUpItemUI>();
+                var desc = ui._Description;
+                var level = ui._Level;
+                var fresh = ui._New;
+                var icon = ui._Icon;
+                var nameLocalizer = ui._Name;
+                var nameText = nameLocalizer != null ? nameLocalizer.GetComponent<TextMeshProUGUI>() : null;
+                if (nameLocalizer != null) UnityEngine.Object.DestroyImmediate(nameLocalizer);
+                UnityEngine.Object.DestroyImmediate(ui);
+
+                bool isHeld = held.TryGetValue(id, out var h);
+                if (nameText != null) nameText.text = name;
+                if (level != null) level.text = isHeld ? $"level:{h.Level + 1}" : "";
+                if (fresh != null) fresh.text = isHeld ? "" : "New!";
+                if (icon != null)
+                {
+                    var data = CatalogBuilder.DataFor(id);
+                    var sprite = data != null ? SpriteManager.GetSprite(data.frameName, data.texture, true) : null;
+                    if (sprite != null) icon.sprite = sprite;
+                }
+                if (desc != null)
+                {
+                    desc.text = description;
+                    Pending.Add((desc, RichText.CardLines(idx, id, held)));
+                }
+            }
+            holder.SetActive(true);
+            MelonLogger.Msg($"Card preview: {Pending.Count} copies of the game's card, column width {width:0.#}");
+            return true;
+        }
+
+        // ---------------------------------------------------------------------------------- look-alike fallback
+
+        // The real card's description box, as logged from a run ("[card] area 648.7x73.8 size 18 auto (12-18)
+        // align MidlineLeft lineSpacing -30 canvas 0.9"), in canvas units.
+        private const float CanvasScale = 0.9f, CardWidth = 720f, TextWidth = 648.7f, TextHeight = 73.8f,
+            TitleSize = 20f, TextSize = 18f, TextMinSize = 12f, TextLineSpacing = -30f;
+
+        private static void BuildLookAlike(CatalogIndex idx, Dictionary<string, HeldItem> held)
+        {
+            TMP_Text template = null;
+            foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<TextMeshProUGUI>()))
+            {
+                var t = o.TryCast<TextMeshProUGUI>();
+                if (t != null && t.font != null && (t.font.name ?? "").StartsWith("Courier")) { template = t; break; }
+                if (t != null && t.font != null && template == null) template = t;
+            }
+            var scaler = _root.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+            scaler.scaleFactor = CanvasScale;
+            float y = -20f;
+            foreach (var (name, description) in Samples)
+            {
+                var id = Id(idx, name);
+                if (id == null) continue;
+                var card = new GameObject("Card");
+                var rt = card.AddComponent<RectTransform>();
+                rt.SetParent(_root.transform, false);
+                rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.sizeDelta = new Vector2(CardWidth, TextHeight + 70f);
+                rt.anchoredPosition = new Vector2(0f, y);
+                card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
+                Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
+                var desc = Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, TextHeight), TextSize, true);
+                Pending.Add((desc, RichText.CardLines(idx, id, held)));
                 y -= 190f;
             }
-            _frames = 0;
-            MelonLogger.Msg($"Card preview: font '{template?.font?.name ?? "default"}', size {template?.fontSize ?? 0}, " +
-                            $"area {template?.rectTransform.rect.width ?? 0}x{template?.rectTransform.rect.height ?? 0}");
-        }
-
-        /// <summary>The description text of the game's own level-up card (font, size, area), if one is loaded.</summary>
-        private static TMP_Text FindDescriptionTemplate()
-        {
-            try
-            {
-                foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<LevelUpItemUI>()))
-                {
-                    var ui = o.TryCast<LevelUpItemUI>();
-                    if (ui != null && ui._Description != null && ui._Description.font != null) return ui._Description;
-                }
-                foreach (var o in Resources.FindObjectsOfTypeAll(Il2CppType.Of<TextMeshProUGUI>()))
-                {
-                    var t = o.TryCast<TextMeshProUGUI>();
-                    if (t != null && t.font != null) return t;
-                }
-            }
-            catch (Exception ex) { MelonLogger.Warning("Card preview: no template text: " + ex.Message); }
-            return null;
-        }
-
-        // Measured from a 1080p screenshot of a real level-up card; the prefab's own sizes are pre-layout placeholders.
-        // Once a real card has been seen, the mod logs its actual metrics ("Card text: …") to refine these.
-        private const float CardWidth = 606f, TextWidth = 560f, TextHeight = 66f, TitleSize = 24f, TextSize = 21f;
-
-        private static TMP_Text MakeCard(Transform parent, TMP_Text template, string title, string description, float y)
-        {
-            float width = CardWidth, textHeight = TextHeight;
-
-            var card = new GameObject("Card");
-            var rt = card.AddComponent<RectTransform>();
-            rt.SetParent(parent, false);
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
-            rt.pivot = new Vector2(0.5f, 1f);
-            rt.sizeDelta = new Vector2(width, textHeight + 70f);
-            rt.anchoredPosition = new Vector2(0f, y);
-            card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
-
-            Text(rt, template, title, new Vector2(110f, -12f), new Vector2(width - 130f, 40f), TitleSize, false);
-            return Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, textHeight), TextSize, true);
+            MelonLogger.Msg("Card preview: game card prefab not loaded, using look-alike cards");
         }
 
         private static TMP_Text Text(RectTransform parent, TMP_Text template, string text, Vector2 topLeft, Vector2 size, float fontSize, bool autoSize)
@@ -161,9 +265,10 @@ namespace EvolutionHelper
             tmp.fontSize = fontSize;
             tmp.enableAutoSizing = autoSize;
             tmp.fontSizeMax = fontSize;
-            tmp.fontSizeMin = 8f;
-            tmp.color = new Color(0.1f, 0.1f, 0.12f, 1f);
-            tmp.alignment = TextAlignmentOptions.TopLeft;
+            tmp.fontSizeMin = autoSize ? TextMinSize : 8f;
+            tmp.color = Color.white; // the real card: white text with the font material's dark outline
+            tmp.alignment = autoSize ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.TopLeft;
+            if (autoSize) tmp.lineSpacing = TextLineSpacing;
             if (IconAtlas.Primary != null) tmp.spriteAsset = IconAtlas.Primary;
             tmp.text = text;
             return tmp;

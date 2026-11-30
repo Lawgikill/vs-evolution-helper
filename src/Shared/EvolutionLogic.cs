@@ -233,7 +233,21 @@ namespace EvolutionHelper.Shared
                     Score = othersOwned * 10 - others.Count + (completes ? 100 : 0) - still.Count,
                 });
             }
-            return hints.OrderByDescending(h => h.Score).ThenBy(h => h.View.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            // Ties go to the base game first, then DLCs in release order (a fresh Clover should mention Heaven Sword
+            // before a Castlevania whip).
+            return hints.OrderByDescending(h => h.Score)
+                .ThenBy(h => GroupRank(h.View.Group))
+                .ThenBy(h => h.View.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        private static readonly string[] GroupOrder =
+            { "BASE", "EXTRA", "MOONSPELL", "FOSCARI", "CHALCEDONY", "FIRST_BLOOD", "THOSE_PEOPLE", "EMERALDS", "LEMON", "BLOODMOON" };
+
+        private static int GroupRank(string group)
+        {
+            int i = Array.IndexOf(GroupOrder, group);
+            return i < 0 ? GroupOrder.Length : i;
         }
 
         /// <summary>Whether taking one level of the item leaves it at max level.</summary>

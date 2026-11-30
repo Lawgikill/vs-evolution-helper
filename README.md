@@ -8,7 +8,10 @@
 
 ## What you get
 
-- **On every level-up card in the game**, a line saying which evolution that choice feeds into. **`>> Completes …`** means taking it gives you everything that evolution needs.
+- **On every level-up card in the game**, a line for each evolution that choice moves forward, with the game's item icons:
+  - `Max Whip to Level 8 -> Bloody Tear`: you'll have every ingredient, so only that leveling is left.
+  - `Ready to evolve -> Bloody Tear`: everything's in place; the next chest evolves it.
+  - `Empty Tome + Globus -> Nitesco`: what's still missing (red), what you have (green) and what needs levels (yellow).
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
   - **Grimoire**: every evolution and union in the game, searchable and filterable by DLC. Click an item to see everything it's part of.
@@ -25,7 +28,7 @@ All recipes are read from the game itself, so every DLC you own is included and 
 3. On the **Setup** tab, click **Install**.
 4. Click **▶ Play**. The very first start shows a black MelonLoader window for 1–3 minutes while it sets itself up. That's normal, and later starts are quick.
 
-From then on, open the app and press **Play** whenever you want to play.
+From then on, start Vampire Survivors however you like (from Steam is fine). The app opens next to the game by itself, without taking focus, and closes again when you quit the game. Both can be switched off on the Setup tab.
 
 **Updates:** the app checks for a new version when it starts and every 2 hours while it's open. When it finds one, a popup shows what's new. Click **Update now**, or, if you're in the middle of a run, **Update when I close the game**. To skip the popup and always update right away, tick **Install updates without asking** on the Setup tab.
 

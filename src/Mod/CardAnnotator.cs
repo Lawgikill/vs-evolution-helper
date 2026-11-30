@@ -38,7 +38,8 @@ namespace EvolutionHelper
         private static readonly Dictionary<IntPtr, Card> Cards = new();
         private static readonly Dictionary<IntPtr, Sizing> Original = new(); // grows by one entry per card object
         private static bool _loggedError;
-        private static bool _loggedMetrics;
+        private static int _cardsLogged;
+        private static int _previewLogged;
 
         public static void OnCardFilled(LevelUpItemUI ui, WeaponType type, int index)
         {
@@ -74,7 +75,7 @@ namespace EvolutionHelper
         /// <summary>
         /// Appends as many hint lines as fit at the description's normal size. Also used by the card preview.
         /// </summary>
-        public static void Apply(TMP_Text tmp, List<string> lines)
+        public static void Apply(TMP_Text tmp, List<string> lines, bool preview = false)
         {
             if (tmp == null || lines == null || lines.Count == 0) return;
             var text = tmp.text ?? string.Empty;
@@ -93,7 +94,7 @@ namespace EvolutionHelper
             tmp.fontSize = size;
 
             var area = tmp.rectTransform.rect;
-            string Compose(int shown, bool moreInline)
+            string Compose(int shown, bool moreInline, int sizePercent = 85)
             {
                 var block = lines.Take(shown).ToList();
                 int hidden = lines.Count - shown;
@@ -103,12 +104,20 @@ namespace EvolutionHelper
                     if (moreInline) block[block.Count - 1] += "  " + more;
                     else block.Add(more);
                 }
-                return description + "\n" + Marker + "<size=85%>" + string.Join("\n", block) + "</size></link>";
+                return description + "\n" + Marker + $"<size={sizePercent}%>" + string.Join("\n", block) + "</size></link>";
             }
-            bool Fits(string candidate) => tmp.GetPreferredValues(candidate, area.width, 0f).y <= area.height + 1f;
+            // Measured by laying the candidate out in the real text box: TMP's preferred-height estimate runs high
+            // (it said "doesn't fit" for text that renders inside the box).
+            bool Fits(string candidate)
+            {
+                tmp.text = candidate;
+                tmp.ForceMeshUpdate(false, false);
+                return !tmp.isTextOverflowing;
+            }
 
-            // As many lines as fit at full size (up to the setting), with "+N more" on its own line or, if that
-            // doesn't fit, at the end of the last line. Only if not even one line fits does the text shrink.
+            // As many lines as fit (up to the setting), with "+N more" on its own line or, if that doesn't fit, at the
+            // end of the last line. If not even one line fits, only the hint gets smaller: the game's description always
+            // keeps its size. (Handing the card back to the game's auto-size made hint lines vanish in real cards.)
             string chosen = null;
             int shownLines = 0;
             for (int shown = Math.Min(Math.Max(1, Mod.CardLines.Value), lines.Count); shown >= 1 && chosen == null; shown--)
@@ -124,17 +133,27 @@ namespace EvolutionHelper
             if (!fits)
             {
                 shownLines = 1;
-                chosen = Compose(1, moreInline: true);
-                if (Original[key].AutoSize) tmp.enableAutoSizing = true;
+                chosen = Compose(1, moreInline: true, sizePercent: 70);
+                fits = Fits(chosen); // shown regardless; logged for diagnostics
             }
             tmp.text = chosen;
 
-            if (!_loggedMetrics)
+            // Diagnostics for the first few cards of each kind per session (the real card's text box is the reference).
+            int logged = preview ? _previewLogged++ : _cardsLogged++;
+            if (logged < 4)
             {
-                _loggedMetrics = true;
-                MelonLogger.Msg($"Card text: area {area.width:0}x{area.height:0}, '{tmp.font?.name}' size {size:0.#} " +
-                                $"(game auto-size {Original[key].AutoSize}, {tmp.fontSizeMin:0.#}-{tmp.fontSizeMax:0.#}), " +
-                                $"{shownLines}/{lines.Count} hint lines, fits={fits}, canvas scale {tmp.canvas?.scaleFactor:0.##}");
+                tmp.ForceMeshUpdate(false, false);
+                var tag = preview ? "preview" : "card";
+                MelonLogger.Msg($"[{tag}] area {area.width:0.#}x{area.height:0.#} size {size:0.#} auto {Original[key].AutoSize} " +
+                                $"({tmp.fontSizeMin:0.#}-{tmp.fontSizeMax:0.#}) overflow {tmp.overflowMode} align {tmp.alignment} " +
+                                $"wrap {tmp.textWrappingMode} maxLines {tmp.maxVisibleLines} maxChars {tmp.maxVisibleCharacters} " +
+                                $"page {tmp.pageToDisplay} linked {tmp.linkedTextComponent != null} overrideColors {tmp.overrideColorTags} " +
+                                $"lineSpacing {tmp.lineSpacing} paragraphSpacing {tmp.paragraphSpacing} canvas {tmp.canvas?.scaleFactor:0.##} " +
+                                $"margin {tmp.margin} material '{tmp.fontSharedMaterial?.name}' shader '{tmp.fontSharedMaterial?.shader?.name}' " +
+                                $"color {tmp.color} gradient {tmp.enableVertexGradient} " +
+                                $"=> {shownLines}/{lines.Count} lines, fits {fits}, rendered lines {tmp.textInfo?.lineCount}, " +
+                                $"overflowing {tmp.isTextOverflowing}, truncated {tmp.isTextTruncated}");
+                MelonLogger.Msg($"[{tag}] text: {chosen.Replace("\n", "\\n")}");
             }
         }
 
