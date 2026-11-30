@@ -16,6 +16,7 @@
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
   - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
+  - **Unlocks**: pick a character and a stage to see which of your remaining unlocks that run can work on, split into the ones that need that particular character or stage (the reason to pick it) and the ones any run can do. Further down: what needs another character or stage, and what needs something unlocked first (with what that is). At the top, the character + stage combinations of yours that can work on the most. Progress counts (enemies defeated, items found) come from your save, and rewards that open an evolution you can't make yet are marked.
   - The game's own item icons throughout.
   - **Setup**: one button to install, update, disable or remove the mod.
 
@@ -72,6 +73,7 @@ Create one of these files in the game's `UserData` folder while it runs (the mod
 | `EvolutionHelper.preview` | Draws sample level-up cards with hints and saves `EvolutionHelper_preview.png`. May contain a hint line height in % to try, or `tall` for grown cards |
 | `EvolutionHelper.shot` | Saves a screenshot as `EvolutionHelper_shot.png` |
 | `EvolutionHelper.layout` | Logs how the open level-up page lays out its cards (`MelonLoader\Latest.log`) |
+| `EvolutionHelper.unlocks` | Writes the game's raw unlock, stage, character and item data plus your save's progress to `EvolutionHelper_*.json/.txt` |
 
 ### Release
 1. Bump `<Version>` in `Directory.Build.props`. Add the game's Steam build id to `tools/tested-builds.txt` once you've played on it.

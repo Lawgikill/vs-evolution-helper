@@ -20,6 +20,7 @@ namespace EvolutionHelper
     internal static class CatalogBuilder
     {
         private static DataManager _source;
+        internal static DataManager Source => _source ?? GM.Core?.DataManager;
         private static bool _dirty;
         private static DateTime _dirtyAt;
         private static bool _dumped;

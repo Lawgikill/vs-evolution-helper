@@ -127,7 +127,7 @@ namespace VSEvolutionHelper
         {
             Directory.CreateDirectory(dir);
             await Task.Delay(2500); // let the update check and first render settle
-            var names = new[] { "live", "grimoire", "setup" };
+            var names = new[] { "live", "grimoire", "unlocks", "setup" };
             for (int i = 0; i < names.Length; i++)
             {
                 window.SelectTab(i);

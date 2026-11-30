@@ -75,6 +75,7 @@ namespace EvolutionHelper
                     _publishedCatalog = CatalogBuilder.Version;
                     Bridge.PublishCatalog(idx.Catalog, idx.Catalog.GameVersion);
                 }
+                UnlockGuideBuilder.Tick(_inRun);
 
                 float now = Time.unscaledTime;
                 if (now >= _nextState)
@@ -82,6 +83,7 @@ namespace EvolutionHelper
                     _nextState = now + StateSeconds;
                     var state = GameState.Capture();
                     if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); } // refresh for this run
+                    if (!state.InRun && _inRun) UnlockGuideBuilder.ProgressSoon(); // a run just ended: unlocks may have changed
                     _inRun = state.InRun;
                     _held = EvolutionLogic.HeldMap(state.Held);
                     _availability = CatalogBuilder.Index == null ? Availability.Everything

@@ -162,6 +162,103 @@
         </Setter>
     </Style>
 
+    <!-- Drop-downs (dark, like the rest) -->
+    <Style TargetType="ComboBox">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="MaxDropDownHeight" Value="420" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBox">
+                    <Grid>
+                        <ToggleButton Focusable="False" ClickMode="Press"
+                                      IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}">
+                            <ToggleButton.Template>
+                                <ControlTemplate TargetType="ToggleButton">
+                                    <Border x:Name="b" Background="{StaticResource Panel2}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4">
+                                        <Path HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,11,0" Data="M0,0 L4.5,4.5 L9,0"
+                                              Stroke="{StaticResource Muted}" StrokeThickness="1.6" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Gold}" />
+                                        </Trigger>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="b" Property="BorderBrush" Value="{StaticResource Gold}" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </ToggleButton.Template>
+                        </ToggleButton>
+                        <ContentPresenter IsHitTestVisible="False" Margin="10,6,30,6" VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" />
+                        <Popup IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="None">
+                            <Border Background="{StaticResource Panel2}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="4" Margin="0,2,0,0"
+                                    MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}"
+                                    MaxHeight="{TemplateBinding MaxDropDownHeight}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                    <ItemsPresenter Margin="0,3" />
+                                </ScrollViewer>
+                            </Border>
+                        </Popup>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style TargetType="ComboBoxItem">
+        <Setter Property="Foreground" Value="{StaticResource Text}" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ComboBoxItem">
+                    <Border x:Name="b" Background="Transparent" Padding="{TemplateBinding Padding}">
+                        <ContentPresenter />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="b" Property="Background" Value="{StaticResource Line}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Gold}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- A section header that opens and closes its list -->
+    <Style x:Key="SectionToggle" TargetType="ToggleButton">
+        <Setter Property="Foreground" Value="{StaticResource Muted}" />
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,16,0,6" />
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <StackPanel Orientation="Horizontal" Background="Transparent">
+                        <TextBlock x:Name="arrow" Text="▸" Margin="0,0,6,0" />
+                        <ContentPresenter />
+                    </StackPanel>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="arrow" Property="Text" Value="▾" />
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter Property="Foreground" Value="{StaticResource Text}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!-- Filter pills -->
     <Style x:Key="Pill" TargetType="RadioButton">
         <Setter Property="Foreground" Value="{StaticResource Muted}" />
@@ -272,6 +369,43 @@
                               ItemsPanel="{StaticResource WrapPanelTemplate}" />
             </StackPanel>
         </Border>
+    </DataTemplate>
+
+    <!-- One unlock: what it gives, what to do, and why it fits (or what it needs) -->
+    <DataTemplate x:Key="UnlockTemplate">
+        <Border Style="{StaticResource Card}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" Opacity="{Binding Opacity}">
+            <DockPanel>
+                <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="28" Height="28" Margin="0,1,10,0" VerticalAlignment="Top"
+                       Style="{StaticResource IconImage}" />
+                <StackPanel>
+                    <DockPanel>
+                        <Border DockPanel.Dock="Right" Background="{Binding KindBrush}" CornerRadius="3" Padding="6,0" Margin="8,0,0,0"
+                                VerticalAlignment="Top" Visibility="{Binding KindVisibility}">
+                            <TextBlock Text="{Binding Kind}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="10" />
+                        </Border>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                    </DockPanel>
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding TextVisibility}" />
+                    <TextBlock Text="{Binding Also}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                               Visibility="{Binding AlsoVisibility}" />
+                    <TextBlock Text="{Binding Opens}" Foreground="{StaticResource Gold}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
+                               Visibility="{Binding OpensVisibility}" />
+                    <TextBlock Text="{Binding Progress}" FontSize="12" Margin="0,2,0,0" Visibility="{Binding ProgressVisibility}" />
+                    <TextBlock Text="{Binding Notes}" Foreground="{Binding NotesBrush}" FontSize="12" TextWrapping="Wrap" Margin="0,4,0,0"
+                               Visibility="{Binding NotesVisibility}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+    </DataTemplate>
+
+    <!-- A suggested character + stage combination (click to pick it) -->
+    <DataTemplate x:Key="ComboTemplate">
+        <Button Padding="10,6" Margin="0,0,8,8" HorizontalContentAlignment="Left" ToolTip="{Binding ToolTip}">
+            <StackPanel>
+                <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="11" />
+            </StackPanel>
+        </Button>
     </DataTemplate>
 
     <DataTemplate x:Key="OptionTemplate">

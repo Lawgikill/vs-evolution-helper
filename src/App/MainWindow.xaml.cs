@@ -18,6 +18,7 @@ namespace VSEvolutionHelper
 
             Live.Attach(app);
             Grimoire.Attach(app);
+            UnlocksTab.Attach(app);
             Setup.Attach(app);
             app.Changed += RenderHeader;
             app.Session.Changed += _ => RenderHeader();
@@ -25,7 +26,7 @@ namespace VSEvolutionHelper
             Loaded += (s, e) =>
             {
                 app.Start();
-                if (!app.Status.Installed) Tabs.SelectedIndex = 2; // first run: straight to Setup
+                if (!app.Status.Installed) Tabs.SelectedItem = SetupTab; // first run: straight to Setup
             };
             Closing += OnClosing;
             RenderHeader();
@@ -64,9 +65,9 @@ namespace VSEvolutionHelper
 
         private void Play_Click(object sender, RoutedEventArgs e)
         {
-            if (!_app.Status.Installed) Tabs.SelectedIndex = 2;
+            if (!_app.Status.Installed) Tabs.SelectedItem = SetupTab;
             _app.Play();
-            if (_app.Status.Installed) Tabs.SelectedIndex = 0;
+            if (_app.Status.Installed) Tabs.SelectedItem = LiveTab;
         }
 
         private void OnTop_Click(object sender, RoutedEventArgs e)

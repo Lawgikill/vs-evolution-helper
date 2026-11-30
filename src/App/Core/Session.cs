@@ -20,6 +20,8 @@ namespace VSEvolutionHelper.Core
         State = 4,
         /// <summary>The set of held items or their levels changed (not just a ping or level-up screen change).</summary>
         Held = 8,
+        /// <summary>The unlock list or the player's progress changed.</summary>
+        Unlocks = 16,
     }
 
     /// <summary>What the app knows about the game: the catalog (cached on disk) and the live run, fed by the mod.</summary>
@@ -30,6 +32,10 @@ namespace VSEvolutionHelper.Core
 
         public CatalogIndex Index { get; private set; }
         public LiveState State { get; private set; }
+        /// <summary>The game's unlock list and what stages and characters hold (cached on disk).</summary>
+        public UnlockGuide Unlocks { get; private set; }
+        /// <summary>The player's progress from the save (cached on disk).</summary>
+        public UnlockProgress Progress { get; private set; }
         public bool Connected { get; private set; }
         public string ModVersion { get; private set; }
         public string GameVersion { get; private set; }
@@ -42,6 +48,8 @@ namespace VSEvolutionHelper.Core
         {
             _ui = ui;
             LoadCachedCatalog();
+            Unlocks = LoadCache<UnlockGuide>(Paths.UnlocksCache);
+            Progress = LoadCache<UnlockProgress>(Paths.ProgressCache);
             UI.IconStore.Load();
         }
 
@@ -74,6 +82,18 @@ namespace VSEvolutionHelper.Core
             catch (Exception ex) { Log.Warn("Could not read cached catalog: " + ex.Message); }
         }
 
+        private static T LoadCache<T>(string path) where T : class
+        {
+            try { return File.Exists(path) ? Json.Parse<T>(File.ReadAllText(path)) : null; }
+            catch (Exception ex) { Log.Warn($"Could not read {Path.GetFileName(path)}: " + ex.Message); return null; }
+        }
+
+        private static void SaveCache(string path, object value)
+        {
+            try { Paths.Ensure(); File.WriteAllText(path, Json.Write(value)); }
+            catch (Exception ex) { Log.Warn($"Could not write {Path.GetFileName(path)}: " + ex.Message); }
+        }
+
         /// <summary>Called on the pipe thread for every line the mod sends.</summary>
         public void OnLine(string line)
         {
@@ -88,6 +108,9 @@ namespace VSEvolutionHelper.Core
                 try { Paths.Ensure(); File.WriteAllText(Paths.CatalogCache, Json.Write(msg.Catalog)); }
                 catch (Exception ex) { Log.Warn("Could not cache catalog: " + ex.Message); }
             }
+            // Cached for the Unlocks tab when the game isn't running.
+            if (msg.Type == MessageTypes.Unlocks && msg.Unlocks != null) SaveCache(Paths.UnlocksCache, msg.Unlocks);
+            if (msg.Type == MessageTypes.Progress && msg.Progress != null) SaveCache(Paths.ProgressCache, msg.Progress);
             _ui.BeginInvoke(new Action(() => Apply(msg)));
         }
 
@@ -106,6 +129,15 @@ namespace VSEvolutionHelper.Core
                     GameVersion = msg.GameVersion ?? msg.Catalog.GameVersion;
                     change |= SessionChange.Catalog | SessionChange.Held;
                     Log.Info($"Catalog received: {msg.Catalog.Items.Count} items, {msg.Catalog.Recipes.Count} recipes (game {GameVersion})");
+                    break;
+                case MessageTypes.Unlocks when msg.Unlocks != null:
+                    Unlocks = msg.Unlocks;
+                    change |= SessionChange.Unlocks;
+                    Log.Info($"Unlock list received: {msg.Unlocks.Unlocks?.Count ?? 0} unlocks, {msg.Unlocks.Stages?.Count ?? 0} stages");
+                    break;
+                case MessageTypes.Progress when msg.Progress != null:
+                    Progress = msg.Progress;
+                    change |= SessionChange.Unlocks;
                     break;
                 case MessageTypes.State when msg.State != null:
                     State = msg.State;

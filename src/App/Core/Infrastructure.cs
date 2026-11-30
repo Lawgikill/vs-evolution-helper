@@ -14,6 +14,8 @@ namespace VSEvolutionHelper.Core
 
         public static string Settings => Path.Combine(DataDir, "settings.json");
         public static string CatalogCache => Path.Combine(DataDir, "catalog.json");
+        public static string UnlocksCache => Path.Combine(DataDir, "unlocks.json");
+        public static string ProgressCache => Path.Combine(DataDir, "progress.json");
         public static string LogFile => Path.Combine(DataDir, "app.log");
         public static string Downloads => Path.Combine(DataDir, "downloads");
 

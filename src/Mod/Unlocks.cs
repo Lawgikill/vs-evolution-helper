@@ -18,6 +18,7 @@ namespace EvolutionHelper
     internal static class Unlocks
     {
         private static PlayerOptions _options;
+        internal static PlayerOptions Options => _options ?? GM.Core?.PlayerOptions;
         private static bool _loggedPool;
 
         /// <summary>From the PlayerOptions hooks: the save was applied or something got unlocked.</summary>
@@ -26,6 +27,7 @@ namespace EvolutionHelper
             if (options == null) return;
             _options = options;
             CatalogBuilder.MarkDirty();
+            UnlockGuideBuilder.ProgressSoon();
         }
 
         /// <summary>Unlocked minus sealed (incl. DLC content switched off), or null if the save isn't available yet.</summary>

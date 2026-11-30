@@ -3,6 +3,7 @@ using System.IO;
 using System.Text;
 using Il2CppVampireSurvivors;
 using Il2CppVampireSurvivors.UI;
+using Il2CppVampireSurvivors.Framework;
 using MelonLoader;
 using MelonLoader.Utils;
 using UnityEngine;
@@ -43,8 +44,73 @@ namespace EvolutionHelper
                     MelonLogger.Msg("[dev] screenshot saved");
                 }
                 if (Take("EvolutionHelper.layout", out _)) DumpLevelUpLayout();
+                if (Take("EvolutionHelper.unlocks", out _)) DumpUnlocks();
             }
             catch (Exception ex) { MelonLogger.Warning("[dev] " + ex.Message); }
+        }
+
+        /// <summary>Writes the game's achievement (unlock) and secret data as the game loaded it, plus how the
+        /// achievement objects read once parsed, to UserData\EvolutionHelper_unlocks*.txt.</summary>
+        private static void DumpUnlocks()
+        {
+            var dm = CatalogBuilder.Source;
+            if (dm == null) { MelonLogger.Msg("[dev] unlocks: no game data yet"); return; }
+            if (dm._allAchievementsJson != null) System.IO.File.WriteAllText(File("EvolutionHelper_unlocks_raw.json"), dm._allAchievementsJson.ToString());
+            if (dm._allSecretsJson != null) System.IO.File.WriteAllText(File("EvolutionHelper_secrets_raw.json"), dm._allSecretsJson.ToString());
+            if (dm._allStagesJson != null) System.IO.File.WriteAllText(File("EvolutionHelper_stages_raw.json"), dm._allStagesJson.ToString());
+            if (dm._allCharactersJson != null) System.IO.File.WriteAllText(File("EvolutionHelper_characters_raw.json"), dm._allCharactersJson.ToString());
+            if (dm._allItemsJson != null) System.IO.File.WriteAllText(File("EvolutionHelper_items_raw.json"), dm._allItemsJson.ToString());
+            var sb = new StringBuilder();
+            int n = 0;
+            if (dm.AllAchievements != null)
+                foreach (var kv in dm.AllAchievements)
+                {
+                    var a = kv.Value;
+                    if (a == null) continue;
+                    n++;
+                    sb.Append(kv.Key).Append(" | achieved ").Append(a.achieved).Append(" | ").Append(a.description)
+                      .Append(" | weapon ").Append(a.weaponToUnlock).Append(" | char ").Append(a.characterToUnlock)
+                      .Append(" | stage ").Append(a.stageToUnlock).Append(" | arcana ").Append(a.arcanaToUnlock)
+                      .Append(" | relic ").Append(a.relicToUnlock).Append(" | powerup ").Append(a.powerUpToUnlock)
+                      .Append(" | conditions ").Append(a.UnlockConditions?.Count ?? 0).AppendLine();
+                }
+            System.IO.File.WriteAllText(File("EvolutionHelper_unlocks.txt"), sb.ToString());
+            MelonLogger.Msg($"[dev] unlocks: {n} achievements written");
+
+            // The player's own progress, from the save.
+            var cfg = Unlocks.Options?.Config;
+            if (cfg == null) { MelonLogger.Msg("[dev] unlocks: save not available"); return; }
+            var p = new StringBuilder();
+            void List<T>(string name, Il2CppSystem.Collections.Generic.List<T> l)
+            {
+                p.Append(name).Append(" (").Append(l?.Count ?? 0).Append("): ");
+                if (l != null) for (int i = 0; i < l.Count; i++) p.Append(l[i]).Append(' ');
+                p.AppendLine();
+            }
+            List("Achievements", cfg.Achievements);
+            List("Secrets", cfg.Secrets);
+            List("UnlockedCharacters", cfg.UnlockedCharacters);
+            List("BoughtCharacters", cfg.BoughtCharacters);
+            List("UnlockedStages", cfg.UnlockedStages);
+            List("UnlockedHypers", cfg.UnlockedHypers);
+            List("UnlockedArcanas", cfg.UnlockedArcanas);
+            List("UnlockedWeapons", cfg.UnlockedWeapons);
+            List("CollectedWeapons", cfg.CollectedWeapons);
+            List("CollectedItems", cfg.CollectedItems);
+            List("OpenedCoffins", cfg.OpenedCoffins);
+            p.Append("LifetimeSurvived ").Append(cfg.LifetimeSurvived).AppendLine();
+            if (cfg.StageCompletionLog != null)
+                foreach (var kv in cfg.StageCompletionLog)
+                {
+                    p.Append("StageCompletion ").Append(kv.Key).Append(": ");
+                    if (kv.Value != null) for (int i = 0; i < kv.Value.Count; i++) p.Append(kv.Value[i]).Append(' ');
+                    p.AppendLine();
+                }
+            if (cfg.CharacterSurvivedMinutes != null)
+                foreach (var kv in cfg.CharacterSurvivedMinutes) p.Append("SurvivedMinutes ").Append(kv.Key).Append(' ').Append(kv.Value).AppendLine();
+            if (cfg.KillCount != null) p.Append("KillCount entries ").Append(cfg.KillCount.Count).AppendLine();
+            System.IO.File.WriteAllText(File("EvolutionHelper_progress.txt"), p.ToString());
+            MelonLogger.Msg("[dev] unlocks: progress written");
         }
 
         private static void DumpLevelUpLayout()

@@ -33,13 +33,16 @@
         </Border>
 
         <TabControl x:Name="Tabs">
-            <TabItem Header="Live">
+            <TabItem Header="Live" x:Name="LiveTab">
                 <v:LiveView x:Name="Live" />
             </TabItem>
             <TabItem Header="Grimoire">
                 <v:GrimoireView x:Name="Grimoire" />
             </TabItem>
-            <TabItem Header="Setup">
+            <TabItem Header="Unlocks">
+                <v:UnlocksView x:Name="UnlocksTab" />
+            </TabItem>
+            <TabItem Header="Setup" x:Name="SetupTab">
                 <v:SetupView x:Name="Setup" />
             </TabItem>
         </TabControl>

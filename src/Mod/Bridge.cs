@@ -29,10 +29,17 @@ namespace EvolutionHelper
         private static volatile bool _connected;
 
         private static string _helloJson;
-        private static string _catalogJson;
-        private static int _catalogVersion;
-        private static string _stateJson;
-        private static int _stateVersion;
+
+        /// <summary>The newest message of one type; only the latest is ever sent.</summary>
+        private sealed class Channel
+        {
+            public string Json;
+            public int Version;
+        }
+
+        // Sent in this order after connecting: what the app needs first comes first.
+        private static readonly Channel CatalogChannel = new(), UnlocksChannel = new(), ProgressChannel = new(), StateChannel = new();
+        private static readonly Channel[] Channels = { CatalogChannel, UnlocksChannel, ProgressChannel, StateChannel };
 
         public static bool Connected => _connected;
 
@@ -51,31 +58,26 @@ namespace EvolutionHelper
             Wake.Set();
         }
 
-        public static void PublishCatalog(Catalog catalog, string gameVersion)
-        {
-            var json = JsonSerializer.Serialize(new Message
-            {
-                Type = MessageTypes.Catalog,
-                GameVersion = gameVersion,
-                Catalog = catalog,
-            }, JsonOptions);
-            lock (Gate)
-            {
-                if (json == _catalogJson) return;
-                _catalogJson = json;
-                _catalogVersion++;
-            }
-            Wake.Set();
-        }
+        public static void PublishCatalog(Catalog catalog, string gameVersion) =>
+            Publish(CatalogChannel, new Message { Type = MessageTypes.Catalog, GameVersion = gameVersion, Catalog = catalog });
 
-        public static void PublishState(LiveState state)
+        public static void PublishState(LiveState state) =>
+            Publish(StateChannel, new Message { Type = MessageTypes.State, State = state });
+
+        public static void PublishUnlocks(UnlockGuide guide) =>
+            Publish(UnlocksChannel, new Message { Type = MessageTypes.Unlocks, Unlocks = guide });
+
+        public static void PublishProgress(UnlockProgress progress) =>
+            Publish(ProgressChannel, new Message { Type = MessageTypes.Progress, Progress = progress });
+
+        private static void Publish(Channel channel, Message message)
         {
-            var json = JsonSerializer.Serialize(new Message { Type = MessageTypes.State, State = state }, JsonOptions);
+            var json = JsonSerializer.Serialize(message, JsonOptions);
             lock (Gate)
             {
-                if (json == _stateJson) return;
-                _stateJson = json;
-                _stateVersion++;
+                if (json == channel.Json) return;
+                channel.Json = json;
+                channel.Version++;
             }
             Wake.Set();
         }
@@ -97,19 +99,24 @@ namespace EvolutionHelper
                     MelonLogger.Msg("Companion app connected.");
                     writer.WriteLine(_helloJson);
 
-                    int sentCatalog = -1, sentState = -1;
+                    var sent = new int[Channels.Length];
+                    for (int i = 0; i < sent.Length; i++) sent[i] = -1;
                     var lastWrite = DateTime.UtcNow;
+                    var pending = new string[Channels.Length];
                     while (_running)
                     {
-                        string catalog = null, state = null;
+                        bool any = false;
                         lock (Gate)
                         {
-                            if (_catalogJson != null && _catalogVersion != sentCatalog) { catalog = _catalogJson; sentCatalog = _catalogVersion; }
-                            if (_stateJson != null && _stateVersion != sentState) { state = _stateJson; sentState = _stateVersion; }
+                            for (int i = 0; i < Channels.Length; i++)
+                            {
+                                pending[i] = null;
+                                var ch = Channels[i];
+                                if (ch.Json != null && ch.Version != sent[i]) { pending[i] = ch.Json; sent[i] = ch.Version; any = true; }
+                            }
                         }
-                        if (catalog != null) writer.WriteLine(catalog);
-                        if (state != null) writer.WriteLine(state);
-                        if (catalog != null || state != null) lastWrite = DateTime.UtcNow;
+                        foreach (var json in pending) if (json != null) writer.WriteLine(json);
+                        if (any) lastWrite = DateTime.UtcNow;
                         else if (DateTime.UtcNow - lastWrite > TimeSpan.FromSeconds(2))
                         {
                             writer.WriteLine(ping); // notices a closed app within a couple of seconds

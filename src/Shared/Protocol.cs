@@ -16,6 +16,10 @@ namespace EvolutionHelper.Shared
         public const string Catalog = "catalog";
         public const string State = "state";
         public const string Ping = "ping";
+        /// <summary>The unlock list and what stages and characters hold (changes when game data loads).</summary>
+        public const string Unlocks = "unlocks";
+        /// <summary>The player's progress from the save (small; sent whenever it changes).</summary>
+        public const string Progress = "progress";
     }
 
     /// <summary>One line of JSON on the pipe.</summary>
@@ -26,6 +30,8 @@ namespace EvolutionHelper.Shared
         public string GameVersion { get; set; }
         public Catalog Catalog { get; set; }
         public LiveState State { get; set; }
+        public UnlockGuide Unlocks { get; set; }
+        public UnlockProgress Progress { get; set; }
     }
 
     /// <summary>A weapon or passive item, as the game's data describes it.</summary>
@@ -114,5 +120,131 @@ namespace EvolutionHelper.Shared
         /// allowed for this stage and character), or null if unknown.
         /// </summary>
         public List<string> Pool { get; set; }
+    }
+
+    // ---- Unlocks ("achievements" in the game's data) ------------------------------------------------------------
+
+    /// <summary>
+    /// The game's unlock list plus what the stages and characters hold, read from the game's data so DLCs and game
+    /// updates are covered. The player's progress travels separately (<see cref="UnlockProgress"/>).
+    /// </summary>
+    public sealed class UnlockGuide
+    {
+        public int Schema { get; set; } = 1;
+        public List<UnlockInfo> Unlocks { get; set; } = new List<UnlockInfo>();
+        public List<StageInfo> Stages { get; set; } = new List<StageInfo>();
+        public List<CharacterInfo> Characters { get; set; } = new List<CharacterInfo>();
+        /// <summary>Relics and pickups (the game's ItemType), for names and where they come from.</summary>
+        public List<NamedInfo> Items { get; set; } = new List<NamedInfo>();
+        public List<NamedInfo> Arcanas { get; set; } = new List<NamedInfo>();
+        public List<NamedInfo> PowerUps { get; set; } = new List<NamedInfo>();
+    }
+
+    public sealed class NamedInfo
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        /// <summary>Items: dropped by light sources (Floor Chicken, Little Clover...) rather than placed on a map.</summary>
+        public bool Drop { get; set; }
+        /// <summary>Arcanas: the number the unlock list refers to them by.</summary>
+        public string Number { get; set; }
+    }
+
+    /// <summary>One entry of the game's unlock list: what to do, what it gives, and what it needs first.</summary>
+    public sealed class UnlockInfo
+    {
+        public string Id { get; set; }
+        /// <summary>The game's own wording, e.g. "Survive 5 minutes with Gennaro." (may be empty or "___").</summary>
+        public string Description { get; set; }
+        /// <summary>Hidden in the game's list until done (coffins, secrets).</summary>
+        public bool Secret { get; set; }
+        public string Group { get; set; }
+
+        // Rewards
+        public string Weapon { get; set; }
+        public string Character { get; set; }
+        public List<string> Characters { get; set; }
+        public string Stage { get; set; }
+        public string Hyper { get; set; }
+        public string Arcana { get; set; }
+        public string Relic { get; set; }
+        public string PowerUp { get; set; }
+        public int Gold { get; set; }
+        /// <summary>Characters that get a new skin.</summary>
+        public List<string> Skins { get; set; }
+
+        // Needed before it can be done at all
+        public string RequiresCharacter { get; set; }
+        public string RequiresStage { get; set; }
+        public string RequiresItem { get; set; }
+        public string RequiresWeapon { get; set; }
+
+        /// <summary>What the game checks; null when it checks this one in its own code (only the description says).</summary>
+        public List<UnlockCondition> Conditions { get; set; }
+    }
+
+    /// <summary>One part of an unlock's requirement, as the game's data describes it (Type = AchievementUnlockType).</summary>
+    public sealed class UnlockCondition
+    {
+        public string Type { get; set; }
+        public string Character { get; set; }
+        public string Stage { get; set; }
+        public int Seconds { get; set; }
+        public int Level { get; set; }
+        /// <summary>Enemies to defeat, or items to find.</summary>
+        public int Count { get; set; }
+        public List<string> Weapons { get; set; }
+        public List<string> EvolvedWeapons { get; set; }
+        public List<string> Items { get; set; }
+        public List<string> Enemies { get; set; }
+        public List<string> Modifiers { get; set; }
+    }
+
+    public sealed class StageInfo
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        /// <summary>Whose coffin is hidden here.</summary>
+        public string Coffin { get; set; }
+        /// <summary>Relics placed on the map.</summary>
+        public List<string> Relics { get; set; } = new List<string>();
+        /// <summary>Every enemy type that spawns here, and the bosses.</summary>
+        public List<string> Enemies { get; set; } = new List<string>();
+        public List<string> Bosses { get; set; } = new List<string>();
+        /// <summary>What light sources drop here; null means the game's usual drops.</summary>
+        public List<string> Drops { get; set; }
+    }
+
+    public sealed class CharacterInfo
+    {
+        public string Id { get; set; }
+        public string Name { get; set; }
+        /// <summary>Just the name descriptions use, e.g. "Gennaro" (Name is "Gennaro Belpaese").</summary>
+        public string FirstName { get; set; }
+        public string StartingWeapon { get; set; }
+        /// <summary>Weapons only this character can get.</summary>
+        public List<string> ExtraWeapons { get; set; }
+        public int Price { get; set; }
+    }
+
+    /// <summary>The player's progress, from the save.</summary>
+    public sealed class UnlockProgress
+    {
+        /// <summary>Unlocks done (achievement ids).</summary>
+        public List<string> Done { get; set; } = new List<string>();
+        public List<string> UnlockedCharacters { get; set; } = new List<string>();
+        public List<string> BoughtCharacters { get; set; } = new List<string>();
+        public List<string> UnlockedStages { get; set; } = new List<string>();
+        public List<string> UnlockedHypers { get; set; } = new List<string>();
+        /// <summary>Weapons and items found at least once (the Collection).</summary>
+        public List<string> CollectedWeapons { get; set; } = new List<string>();
+        public List<string> CollectedItems { get; set; } = new List<string>();
+        public List<string> OpenedCoffins { get; set; } = new List<string>();
+        /// <summary>Lifetime totals per enemy type and per pickup.</summary>
+        public Dictionary<string, int> Kills { get; set; } = new Dictionary<string, int>();
+        public Dictionary<string, int> Pickups { get; set; } = new Dictionary<string, int>();
+        /// <summary>What the character and stage screens last had selected.</summary>
+        public string SelectedCharacter { get; set; }
+        public string SelectedStage { get; set; }
     }
 }
