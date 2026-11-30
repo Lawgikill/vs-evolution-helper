@@ -18,6 +18,8 @@ namespace EvolutionHelper
     internal static class CardAnnotator
     {
         private const string Marker = "<link=\"evohelper\">";
+        /// <summary>Line height for hint lines, in % of the font's (the card's line spacing still applies on top).</summary>
+        internal static int HintLineHeight = 130;
 
         private sealed class Card
         {
@@ -107,7 +109,9 @@ namespace EvolutionHelper
                     if (moreInline) block[block.Count - 1] += "  " + more;
                     else block.Add(more);
                 }
-                return description + "\n" + Marker + $"<size={sizePercent}%>" + string.Join("\n", block) + "</size></link>";
+                // The card's own line spacing is very tight; hint lines (and the gap above them) get a little more air.
+                return description + $"<line-height={HintLineHeight}%>\n" + Marker + $"<size={sizePercent}%>" + string.Join("\n", block)
+                       + "</size></link></line-height>";
             }
             // Measured by laying the candidate out in the real text box: TMP's preferred-height estimate runs high
             // (it said "doesn't fit" for text that renders inside the box).

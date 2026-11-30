@@ -36,7 +36,7 @@ namespace EvolutionHelper
         {
             ("Whip", "Base Damage up by 5."),
             ("Magic Wand", "Fires 1 more projectile."),
-            ("Hollow Heart", "Max Health increases by 20%."),
+            ("Bracer", "Base projectile speed up by 10%."), // several hints: shows the spacing between hint lines
             ("Empty Tome", "[All] Cooldown reduced by 8%."),
             // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
@@ -55,6 +55,8 @@ namespace EvolutionHelper
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 1f;
             if (!File.Exists(Trigger)) return;
+            // The trigger file may hold a hint line height (%) to try out.
+            try { if (int.TryParse(File.ReadAllText(Trigger).Trim(), out var lh) && lh > 0) CardAnnotator.HintLineHeight = lh; } catch { }
             try { File.Delete(Trigger); } catch { }
             try { Build(); }
             catch (Exception ex) { MelonLogger.Warning("Card preview failed: " + ex); Cleanup(); }
