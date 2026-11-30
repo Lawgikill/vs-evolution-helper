@@ -256,13 +256,15 @@ namespace VSEvolutionHelper.UI
         public static ChipVM Held(CatalogIndex idx, HeldItem h)
         {
             var max = h.IsMax;
+            var text = h.MaxLevel > 0 ? $"{idx.NameOf(h.Id)} {h.Level}/{h.MaxLevel}" : idx.NameOf(h.Id);
             return new ChipVM
             {
                 ItemId = h.Id,
                 Icon = IconStore.For(h.Id),
-                Text = h.MaxLevel > 0 ? $"{idx.NameOf(h.Id)} {h.Level}/{h.MaxLevel}" : idx.NameOf(h.Id),
+                Text = text,
+                Width = ChipWidth, // same boxes as the formulas below
                 Brush = max ? Palette.Gold : Palette.Text,
-                ToolTip = max ? "Max level" : null,
+                ToolTip = max ? text + " (max level)" : text, // the full name if it's cut short
             };
         }
     }
