@@ -2,6 +2,7 @@ using System;
 using HarmonyLib;
 using Il2CppVampireSurvivors;
 using Il2CppVampireSurvivors.Data;
+using Il2CppVampireSurvivors.Objects;
 using MelonLoader;
 
 namespace EvolutionHelper
@@ -21,11 +22,11 @@ namespace EvolutionHelper
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedDlcData), nameof(DataChanged_Postfix));
         }
 
-        private static void Hook(HarmonyLib.Harmony harmony, Type type, string method, string postfix)
+        private static void Hook(HarmonyLib.Harmony harmony, Type type, string method, string postfix, Type[] parameters = null)
         {
             try
             {
-                var original = AccessTools.Method(type, method);
+                var original = AccessTools.Method(type, method, parameters);
                 if (original == null) { MelonLogger.Warning($"Hook target not found: {type.Name}.{method}"); return; }
                 harmony.Patch(original, postfix: new HarmonyMethod(typeof(Patches), postfix));
             }

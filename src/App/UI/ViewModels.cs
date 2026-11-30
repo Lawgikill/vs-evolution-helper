@@ -70,6 +70,7 @@ namespace VSEvolutionHelper.UI
         public Cursor Cursor { get; set; }
         public Brush Background { get; set; } = Palette.ChipBackground;
         public Thickness BorderThickness { get; set; } = new Thickness(1);
+        public ImageSource Icon { get; set; }
 
         /// <summary>Unboxed text between chips, e.g. an arrow.</summary>
         public static ChipVM Plain(string text, Brush brush = null) =>
@@ -78,6 +79,7 @@ namespace VSEvolutionHelper.UI
 
     internal sealed class RecipeRowVM
     {
+        public ImageSource Icon { get; set; }
         public string Title { get; set; }
         public Brush TitleBrush { get; set; } = Palette.Text;
         public string Badge { get; set; }
@@ -98,6 +100,7 @@ namespace VSEvolutionHelper.UI
 
     internal sealed class OptionVM
     {
+        public ImageSource Icon { get; set; }
         public string Title { get; set; }
         public string Subtitle { get; set; }
         public Brush BorderBrush { get; set; } = Palette.Line;
@@ -111,8 +114,15 @@ namespace VSEvolutionHelper.UI
         /// <summary>An ingredient. With <paramref name="live"/> it is coloured by what you hold.</summary>
         public static ChipVM Part(Part p, bool live, bool clickable = false)
         {
-            var chip = new ChipVM { ItemId = p.Id, Cursor = clickable ? Cursors.Hand : null };
+            var chip = new ChipVM { ItemId = p.Id, Cursor = clickable ? Cursors.Hand : null, Icon = IconStore.For(p.Id) };
             string max = p.NeedsMax ? " · max" : "";
+            if (!p.Obtainable && p.State == PartState.Missing)
+            {
+                chip.Text = p.Name + max;
+                chip.Brush = Palette.Muted;
+                chip.ToolTip = "Can't get this: not unlocked yet, sealed, banished, or not offered in this run";
+                return chip;
+            }
             if (!live)
             {
                 chip.Text = p.Name + max;
@@ -144,6 +154,7 @@ namespace VSEvolutionHelper.UI
         {
             var row = new RecipeRowVM
             {
+                Icon = IconStore.For(v.Recipe.Result),
                 Title = v.Name,
                 Subtitle = showMeta ? $"{v.Kind} · {Groups.Name(v.Group)}" : null,
                 Chips = v.Parts.Select(p => Part(p, live, clickable)).ToList(),
@@ -152,6 +163,12 @@ namespace VSEvolutionHelper.UI
             {
                 row.Badge = "HAVE IT";
                 row.BadgeBrush = Palette.Green;
+                row.Opacity = 0.55;
+            }
+            else if (v.Locked)
+            {
+                row.Badge = "LOCKED";
+                row.BadgeBrush = Palette.Muted;
                 row.Opacity = 0.55;
             }
             else if (live && v.Ready)
@@ -166,17 +183,17 @@ namespace VSEvolutionHelper.UI
         /// One option on the level-up screen and what it does for your evolutions, matching the in-game card hints:
         /// "Ready", "Max Whip to Lv 8 → Bloody Tear", or "Empty Tome + Globus → Nitesco".
         /// </summary>
-        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held)
+        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
         {
-            var vm = new OptionVM { Title = idx.NameOf(offered) };
+            var vm = new OptionVM { Title = idx.NameOf(offered), Icon = IconStore.For(offered) };
             bool alreadyHeld = held.TryGetValue(offered, out var h);
             vm.Subtitle = alreadyHeld ? $"Lv {h.Level} → {h.Level + 1}" : "New";
 
-            var hints = EvolutionLogic.HintsFor(idx, offered, held);
+            var hints = EvolutionLogic.HintsFor(idx, offered, held, availability);
             foreach (var hint in hints.Take(6))
             {
                 var row = new HintRowVM();
-                var result = new ChipVM { Text = hint.View.Name, Weight = FontWeights.SemiBold, ItemId = hint.View.Recipe.Result };
+                var result = new ChipVM { Text = hint.View.Name, Weight = FontWeights.SemiBold, ItemId = hint.View.Recipe.Result, Icon = IconStore.For(hint.View.Recipe.Result) };
                 if (hint.Ready)
                 {
                     row.Lead = "Ready";
@@ -191,7 +208,7 @@ namespace VSEvolutionHelper.UI
                     row.Lead = "Max";
                     row.LeadBrush = Palette.Gold;
                     foreach (var p in hint.StillLeveling)
-                        row.Chips.Add(new ChipVM { Text = p.MaxLevel > 1 ? $"{p.Name} to Lv {p.MaxLevel}" : p.Name, Brush = Palette.Yellow, ItemId = p.Id });
+                        row.Chips.Add(new ChipVM { Text = p.MaxLevel > 1 ? $"{p.Name} to Lv {p.MaxLevel}" : p.Name, Brush = Palette.Yellow, ItemId = p.Id, Icon = IconStore.For(p.Id) });
                     row.Chips.Add(ChipVM.Plain("→"));
                     result.Brush = Palette.Gold;
                     row.Chips.Add(result);
@@ -200,7 +217,7 @@ namespace VSEvolutionHelper.UI
                 else
                 {
                     row.Lead = "Toward";
-                    row.Chips.Add(new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, ToolTip = "This choice" });
+                    row.Chips.Add(new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, ToolTip = "This choice", Icon = IconStore.For(hint.Offered.Id) });
                     row.Chips.AddRange(hint.Others.Select(p => Part(p, live: true)));
                     row.Chips.Add(ChipVM.Plain("→"));
                     row.Chips.Add(result);
@@ -219,6 +236,7 @@ namespace VSEvolutionHelper.UI
             return new ChipVM
             {
                 ItemId = h.Id,
+                Icon = IconStore.For(h.Id),
                 Text = h.MaxLevel > 0 ? $"{idx.NameOf(h.Id)} {h.Level}/{h.MaxLevel}" : idx.NameOf(h.Id),
                 Brush = max ? Palette.Gold : Palette.Text,
                 ToolTip = max ? "Max level" : null,

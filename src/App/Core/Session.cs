@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Pipes;
 using System.Linq;
@@ -26,6 +27,8 @@ namespace VSEvolutionHelper.Core
     {
         private readonly Dispatcher _ui;
         private string _heldSignature = "";
+        private bool _runSnapshotTaken;
+        private List<string> _knownAvailable; // the last run's store at its start + held (cached on disk)
 
         public CatalogIndex Index { get; private set; }
         public LiveState State { get; private set; }
@@ -41,6 +44,39 @@ namespace VSEvolutionHelper.Core
         {
             _ui = ui;
             LoadCachedCatalog();
+            UI.IconStore.Load();
+            try { if (File.Exists(Paths.AvailableCache)) _knownAvailable = Json.Parse<List<string>>(File.ReadAllText(Paths.AvailableCache)); }
+            catch (Exception ex) { Log.Warn("Could not read cached availability: " + ex.Message); }
+        }
+
+        /// <summary>
+        /// What can still be had: in a run, held items plus the run's store; otherwise everything unlocked.
+        /// Unknown (older mod, no save info) counts as everything.
+        /// </summary>
+        public Availability Availability()
+        {
+            if (Index == null) return EvolutionHelper.Shared.Availability.Everything;
+            var state = State;
+            return InRun
+                ? EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), state.Pool, _knownAvailable)
+                : EvolutionHelper.Shared.Availability.FromUnlocks(Index, _knownAvailable);
+        }
+
+        /// <summary>
+        /// At the start of a run the game's store lists everything that can show up (unlocked, not sealed, DLC content
+        /// on): remember it, plus what's held, as "unlocked" for the Grimoire when no run is going.
+        /// </summary>
+        private void SnapshotRun(LiveState state)
+        {
+            if (!state.InRun) { _runSnapshotTaken = false; return; }
+            if (_runSnapshotTaken || state.Pool == null || state.Pool.Count == 0) return;
+            _runSnapshotTaken = true;
+            var available = new HashSet<string>(state.Pool);
+            if (state.Held != null) available.UnionWith(state.Held.Select(h => h.Id));
+            _knownAvailable = available.ToList();
+            try { Paths.Ensure(); File.WriteAllText(Paths.AvailableCache, Json.Write(_knownAvailable)); }
+            catch (Exception ex) { Log.Warn("Could not cache availability: " + ex.Message); }
+            Log.Info($"Run started: {_knownAvailable.Count} items can show up");
         }
 
         private void LoadCachedCatalog()
@@ -85,6 +121,7 @@ namespace VSEvolutionHelper.Core
                     Log.Info($"Mod {msg.ModVersion} connected");
                     break;
                 case MessageTypes.Catalog when msg.Catalog != null:
+                    if (msg.Catalog.IconsVersion != null && msg.Catalog.IconsVersion != UI.IconStore.Version) UI.IconStore.Load();
                     Index = new CatalogIndex(msg.Catalog);
                     GameVersion = msg.GameVersion ?? msg.Catalog.GameVersion;
                     change |= SessionChange.Catalog | SessionChange.Held;
@@ -92,9 +129,11 @@ namespace VSEvolutionHelper.Core
                     break;
                 case MessageTypes.State when msg.State != null:
                     State = msg.State;
+                    SnapshotRun(State);
                     change |= SessionChange.State;
                     var signature = State.InRun
                         ? string.Join(",", (State.Held ?? new System.Collections.Generic.List<HeldItem>()).Select(h => $"{h.Id}:{h.Level}:{h.IsMax}"))
+                          + "|" + (State.Pool?.Count ?? -1) // a banish changes what's still obtainable
                         : "";
                     if (signature != _heldSignature) { _heldSignature = signature; change |= SessionChange.Held; }
                     break;
@@ -108,7 +147,7 @@ namespace VSEvolutionHelper.Core
             {
                 if (Connected == connected) return;
                 Connected = connected;
-                if (!connected) { State = null; _heldSignature = ""; }
+                if (!connected) { State = null; _heldSignature = ""; _runSnapshotTaken = false; }
                 Changed?.Invoke(SessionChange.Connection | SessionChange.State | SessionChange.Held);
             }));
         }

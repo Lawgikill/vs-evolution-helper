@@ -31,6 +31,7 @@ namespace EvolutionHelper
         private bool _inRun;
         private bool _showWhileCompanion; // F8 while the companion hides the overlay
         private Dictionary<string, HeldItem> _held = new();
+        private Availability _availability = Availability.Everything;
 
         private string _overlayText;
         private GUIStyle _style;
@@ -79,9 +80,11 @@ namespace EvolutionHelper
                 {
                     _nextState = now + StateSeconds;
                     var state = GameState.Capture();
-                    if (state.InRun && !_inRun) CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); // refresh for this run
+                    if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); } // refresh for this run
                     _inRun = state.InRun;
                     _held = EvolutionLogic.HeldMap(state.Held);
+                    _availability = CatalogBuilder.Index == null ? Availability.Everything
+                        : Availability.ForRun(CatalogBuilder.Index, _held.Keys, state.Pool, CatalogBuilder.Index.Catalog.Unlocked);
                     Bridge.PublishState(state);
                 }
 
@@ -110,7 +113,7 @@ namespace EvolutionHelper
             {
                 $"<b>EVOLUTIONS</b>  <color={RichText.Grey}><size={Math.Max(9, FontSize.Value - 3)}>[{ToggleKey.Value}] hide</size></color>",
             };
-            lines.AddRange(RichText.OverlayLines(CatalogBuilder.Index, _held, MaxRows.Value));
+            lines.AddRange(RichText.OverlayLines(CatalogBuilder.Index, _held, MaxRows.Value, _availability));
             var text = string.Join("\n", lines);
             if (text != _overlayText) { _overlayText = text; _sizeDirty = true; }
         }

@@ -58,7 +58,20 @@ namespace EvolutionHelper
             state.Character = CharacterName(player);
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
             if (state.LevelUpOpen) state.Offered = CardAnnotator.OfferedIds();
+            state.Pool = Unlocks.Pool();
             return state;
+        }
+
+        /// <summary>
+        /// What can still be had right now: held items plus the run's store. Items on the level-up screen count too
+        /// (the game may hold offered items out of the store while they're on screen).
+        /// </summary>
+        public static Availability AvailabilityNow(CatalogIndex idx, Dictionary<string, HeldItem> held, IEnumerable<string> onScreen = null)
+        {
+            if (idx == null) return Availability.Everything;
+            var pool = Unlocks.Pool();
+            if (pool != null && onScreen != null) pool.AddRange(onScreen);
+            return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked);
         }
 
         private static string CharacterName(CharacterController c)

@@ -79,19 +79,28 @@ namespace VSEvolutionHelper.Views
             var held = live ? EvolutionLogic.HeldMap(_app.Session.State.Held) : new Dictionary<string, HeldItem>();
             var query = (Search.Text ?? "").Trim();
 
-            var views = EvolutionLogic.EvaluateAll(idx, held)
+            var availability = _app.Session.Availability();
+            var all = EvolutionLogic.EvaluateAll(idx, held, availability)
                 .Where(v => _group == All || v.Group == _group)
                 .Where(v => _kind == All || v.Kind == _kind)
-                .Where(v => !(live && OnlyReach.IsChecked == true) || (!v.Completed && v.Owned > 0))
-                .Where(v => query.Length == 0 || Matches(v, query));
+                .Where(v => query.Length == 0 || Matches(v, query))
+                .ToList();
+            int locked = all.Count(v => v.Locked && !v.Completed);
+            bool showLocked = ShowLocked.IsChecked == true;
+            ShowLocked.Visibility = availability.Known ? Visibility.Visible : Visibility.Collapsed;
+
+            var views = all
+                .Where(v => showLocked || !v.Locked || v.Completed)
+                .Where(v => !(live && OnlyReach.IsChecked == true) || (!v.Completed && v.Owned > 0));
 
             var ordered = live
-                ? views.OrderBy(v => v.Completed).ThenByDescending(v => v.Ready).ThenByDescending(v => v.Owned > 0).ThenBy(v => v.Missing).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
-                : views.OrderBy(v => v.Name, StringComparer.OrdinalIgnoreCase);
+                ? views.OrderBy(v => v.Locked).ThenBy(v => v.Completed).ThenByDescending(v => v.Ready).ThenByDescending(v => v.Owned > 0).ThenBy(v => v.Missing).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
+                : views.OrderBy(v => v.Locked).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase);
 
             var rows = ordered.Select(v => Vm.Recipe(v, live, showMeta: true, clickable: true)).ToList();
             List.ItemsSource = rows;
-            Count.Text = rows.Count == 1 ? "1 recipe" : $"{rows.Count} recipes";
+            Count.Text = (rows.Count == 1 ? "1 recipe" : $"{rows.Count} recipes") +
+                         (!showLocked && locked > 0 ? $" · {locked} locked hidden" : "");
             Empty.Text = "No recipes match.";
             Empty.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         }

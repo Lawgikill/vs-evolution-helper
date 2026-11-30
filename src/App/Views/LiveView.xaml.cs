@@ -45,15 +45,16 @@ namespace VSEvolutionHelper.Views
 
             var idx = session.Index;
             var held = EvolutionLogic.HeldMap(state.Held);
+            var availability = session.Availability();
 
             CharacterText.Text = string.IsNullOrEmpty(state.Character) ? "" : "Playing as " + state.Character;
             CharacterText.Visibility = string.IsNullOrEmpty(state.Character) ? Visibility.Collapsed : Visibility.Visible;
 
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
-            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held)).ToList() : null;
+            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability)).ToList() : null;
 
-            var reach = EvolutionLogic.InReach(idx, held);
+            var reach = EvolutionLogic.InReach(idx, held, availability);
             InReach.ItemsSource = reach.Select(v => Vm.Recipe(v, live: true, showMeta: false)).ToList();
             NoneInReach.Visibility = reach.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 

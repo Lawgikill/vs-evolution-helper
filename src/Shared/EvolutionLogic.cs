@@ -17,6 +17,64 @@ namespace EvolutionHelper.Shared
         public PartState State { get; set; }
         public int Level { get; set; }      // 0 when not held
         public int MaxLevel { get; set; }
+        /// <summary>False when you can't get it (locked, sealed, banished, or not offered this run).</summary>
+        public bool Obtainable { get; set; } = true;
+    }
+
+    /// <summary>
+    /// Which items can still be had. In a run: what you hold plus what the game can still offer (its level-up store).
+    /// Outside a run: what you've unlocked. Evolved items count when one of their recipes can be completed.
+    /// Without any information everything counts as obtainable.
+    /// </summary>
+    public sealed class Availability
+    {
+        private readonly CatalogIndex _idx;
+        private readonly HashSet<string> _direct;
+        private readonly Dictionary<string, bool> _memo = new Dictionary<string, bool>();
+
+        public static readonly Availability Everything = new Availability(null, null);
+        public bool Known => _direct != null;
+
+        private Availability(CatalogIndex idx, HashSet<string> direct)
+        {
+            _idx = idx;
+            _direct = direct;
+        }
+
+        public static Availability ForRun(CatalogIndex idx, IEnumerable<string> held, IEnumerable<string> pool, IEnumerable<string> unlocked)
+        {
+            if (pool == null) return FromUnlocks(idx, unlocked);
+            var direct = new HashSet<string>(pool);
+            if (held != null) direct.UnionWith(held);
+            AddPassivesIfMissing(idx, direct, unlocked);
+            return new Availability(idx, direct);
+        }
+
+        public static Availability FromUnlocks(CatalogIndex idx, IEnumerable<string> unlocked)
+        {
+            if (unlocked == null) return Everything;
+            var direct = new HashSet<string>(unlocked);
+            AddPassivesIfMissing(idx, direct, null);
+            return new Availability(idx, direct);
+        }
+
+        /// <summary>If a list holds no passives at all, it doesn't track them: treat them as available instead of locked.</summary>
+        private static void AddPassivesIfMissing(CatalogIndex idx, HashSet<string> direct, IEnumerable<string> unlocked)
+        {
+            if (direct.Any(idx.IsPassive)) return;
+            var source = unlocked != null && unlocked.Any(idx.IsPassive) ? unlocked : idx.Catalog.Items.Select(i => i.Id);
+            direct.UnionWith(source.Where(idx.IsPassive));
+        }
+
+        public bool CanGet(string id)
+        {
+            if (_direct == null || id == null || _direct.Contains(id)) return true;
+            if (_memo.TryGetValue(id, out var known)) return known;
+            _memo[id] = false; // guards against cycles
+            bool ok = _idx.RecipesProducing(id).Any(r => r.Ingredients.All(CanGet));
+            _memo[id] = ok;
+            return ok;
+        }
     }
 
     /// <summary>A recipe judged against what you hold.</summary>
@@ -29,6 +87,8 @@ namespace EvolutionHelper.Shared
         public List<Part> Parts { get; set; } = new List<Part>();
         /// <summary>You already hold the result, or something it evolves further into.</summary>
         public bool Completed { get; set; }
+        /// <summary>Some ingredient can't be obtained (locked, sealed, banished, not offered this run).</summary>
+        public bool Locked => Parts.Any(p => !p.Obtainable);
 
         public int Owned => Parts.Count(p => p.State != PartState.Missing);
         public int Missing => Parts.Count(p => p.State == PartState.Missing);
@@ -146,9 +206,11 @@ namespace EvolutionHelper.Shared
             return done;
         }
 
-        public static RecipeView Evaluate(CatalogIndex idx, RecipeInfo r, IDictionary<string, HeldItem> held, HashSet<string> completed = null)
+        public static RecipeView Evaluate(CatalogIndex idx, RecipeInfo r, IDictionary<string, HeldItem> held,
+            HashSet<string> completed = null, Availability availability = null)
         {
             held = held ?? NoneHeld;
+            availability = availability ?? Availability.Everything;
             var view = new RecipeView
             {
                 Recipe = r,
@@ -170,23 +232,27 @@ namespace EvolutionHelper.Shared
                     State = !have ? PartState.Missing : (needsMax && !h.IsMax ? PartState.NeedsLevels : PartState.Done),
                     Level = have ? h.Level : 0,
                     MaxLevel = have && h.MaxLevel > 0 ? h.MaxLevel : itemMax,
+                    Obtainable = have || availability.CanGet(id),
                 });
             }
             return view;
         }
 
         /// <summary>Every recipe judged against what you hold (Grimoire).</summary>
-        public static List<RecipeView> EvaluateAll(CatalogIndex idx, IDictionary<string, HeldItem> held)
+        public static List<RecipeView> EvaluateAll(CatalogIndex idx, IDictionary<string, HeldItem> held, Availability availability = null)
         {
             var completed = CompletedResults(idx, held);
-            return idx.Recipes.Select(r => Evaluate(idx, r, held, completed)).ToList();
+            return idx.Recipes.Select(r => Evaluate(idx, r, held, completed, availability)).ToList();
         }
 
-        /// <summary>Evolutions you can work toward: you hold at least one ingredient and haven't made it yet. Closest first.</summary>
-        public static List<RecipeView> InReach(CatalogIndex idx, IDictionary<string, HeldItem> held)
+        /// <summary>
+        /// Evolutions you can work toward: you hold at least one ingredient, haven't made it yet, and can still get the
+        /// rest. Closest first.
+        /// </summary>
+        public static List<RecipeView> InReach(CatalogIndex idx, IDictionary<string, HeldItem> held, Availability availability = null)
         {
-            return EvaluateAll(idx, held)
-                .Where(v => !v.Completed && v.Owned > 0)
+            return EvaluateAll(idx, held, availability)
+                .Where(v => !v.Completed && v.Owned > 0 && !v.Locked)
                 .OrderBy(v => v.Missing)
                 .ThenBy(v => v.Leveling)
                 .ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
@@ -198,7 +264,7 @@ namespace EvolutionHelper.Shared
         /// A new item adds an ingredient. Another level of an item you already hold only counts when the recipe
         /// needs that item at max level and it isn't there yet; otherwise the pick changes nothing for that recipe.
         /// </summary>
-        public static List<OptionHint> HintsFor(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held)
+        public static List<OptionHint> HintsFor(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, Availability availability = null)
         {
             held = held ?? NoneHeld;
             var completed = CompletedResults(idx, held);
@@ -210,9 +276,10 @@ namespace EvolutionHelper.Shared
                 bool needsMax = r.NeedMax.Contains(offered);
                 if (alreadyHeld && !(needsMax && !current.IsMax)) continue; // this pick doesn't advance it
 
-                var view = Evaluate(idx, r, held, completed);
+                var view = Evaluate(idx, r, held, completed, availability);
                 var self = view.Parts.First(p => p.Id == offered);
                 var others = view.Parts.Where(p => p.Id != offered).ToList();
+                if (others.Any(p => !p.Obtainable)) continue; // the other half can't show up this run
                 int othersOwned = others.Count(p => p.State != PartState.Missing);
                 bool completes = othersOwned == others.Count;
 

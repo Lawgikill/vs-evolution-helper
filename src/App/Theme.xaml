@@ -233,11 +233,26 @@
         <Setter Property="BorderBrush" Value="{StaticResource Line}" />
     </Style>
 
-    <!-- Data templates (view models: UI/Vm.cs) -->
+    <!-- Item icons: pixel art, so no smoothing; hidden when an item has no icon -->
+    <Style x:Key="IconImage" TargetType="Image">
+        <Setter Property="RenderOptions.BitmapScalingMode" Value="NearestNeighbor" />
+        <Setter Property="Stretch" Value="Uniform" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Style.Triggers>
+            <Trigger Property="Source" Value="{x:Null}">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Data templates (view models: UI/ViewModels.cs) -->
     <DataTemplate x:Key="ChipTemplate">
         <Border Background="{Binding Background}" BorderBrush="{Binding Brush}" BorderThickness="{Binding BorderThickness}" CornerRadius="3"
-                Padding="6,1" Margin="0,2,6,2" ToolTip="{Binding ToolTip}" Cursor="{Binding Cursor}">
-            <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" />
+                Padding="4,1,6,1" Margin="0,2,6,2" ToolTip="{Binding ToolTip}" Cursor="{Binding Cursor}">
+            <StackPanel Orientation="Horizontal">
+                <Image Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
+                <TextBlock Text="{Binding Text}" Foreground="{Binding Brush}" FontWeight="{Binding Weight}" VerticalAlignment="Center" />
+            </StackPanel>
         </Border>
     </DataTemplate>
 
@@ -249,7 +264,11 @@
                             CornerRadius="3" Padding="6,0" VerticalAlignment="Center">
                         <TextBlock Text="{Binding Badge}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
-                    <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
+                        <TextBlock Text="{Binding Title}" Foreground="{Binding TitleBrush}" FontWeight="SemiBold" FontSize="14"
+                                   TextWrapping="Wrap" VerticalAlignment="Center" />
+                    </StackPanel>
                 </DockPanel>
                 <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" FontSize="11" Visibility="{Binding SubtitleVisibility}" />
                 <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ChipTemplate}"
@@ -263,7 +282,10 @@
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" />
+                    <StackPanel Orientation="Horizontal">
+                        <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
+                    </StackPanel>
                 </DockPanel>
                 <ItemsControl ItemsSource="{Binding Hints}">
                     <ItemsControl.ItemTemplate>

@@ -25,12 +25,12 @@ namespace EvolutionHelper
             }
         }
 
-        public static List<string> OverlayLines(CatalogIndex idx, Dictionary<string, HeldItem> held, int maxRows)
+        public static List<string> OverlayLines(CatalogIndex idx, Dictionary<string, HeldItem> held, int maxRows, Availability availability = null)
         {
             var lines = new List<string>();
             if (idx == null) { lines.Add($"<color={Grey}>Reading game data…</color>"); return lines; }
 
-            var rows = EvolutionLogic.InReach(idx, held);
+            var rows = EvolutionLogic.InReach(idx, held, availability);
             if (rows.Count == 0) { lines.Add($"<color={Grey}>No evolutions in reach yet.</color>"); return lines; }
 
             foreach (var v in rows.Take(maxRows))
@@ -57,11 +57,11 @@ namespace EvolutionHelper
         ///   Max Whip to Level 8 -> Bloody Tear
         ///   Empty Tome + Globus -> Nitesco          (other ingredients coloured: have / needs levels / missing)
         /// </summary>
-        public static List<string> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held)
+        public static List<string> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
         {
             var lines = new List<string>();
             if (idx == null) return lines;
-            foreach (var h in EvolutionLogic.HintsFor(idx, offered, held))
+            foreach (var h in EvolutionLogic.HintsFor(idx, offered, held, availability))
             {
                 var result = h.View.Name + IconAtlas.Tag(h.View.Recipe.Result);
                 if (h.Ready)

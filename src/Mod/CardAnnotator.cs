@@ -51,7 +51,10 @@ namespace EvolutionHelper
                 var idx = CatalogBuilder.EnsureBuilt();
                 var player = ui._page != null ? ui._page.GetCharacterControllingUi() : null;
                 if (player == null) player = GameState.MainPlayer();
-                lines = RichText.CardLines(idx, id, GameState.HeldMap(player));
+                var held = GameState.HeldMap(player);
+                var onScreen = OfferedIds();
+                onScreen.Add(id);
+                lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen));
             }
             var card = new Card { Ui = ui, Index = index, Offered = id, Lines = lines };
             Cards[ui.Pointer] = card;

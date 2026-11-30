@@ -55,6 +55,39 @@ namespace EvolutionHelper.Shared
         public string GameVersion { get; set; }
         public List<ItemInfo> Items { get; set; } = new List<ItemInfo>();
         public List<RecipeInfo> Recipes { get; set; } = new List<RecipeInfo>();
+        /// <summary>Reserved: items known to be obtainable outside a run (the app currently derives this from runs).</summary>
+        public List<string> Unlocked { get; set; }
+        /// <summary>Changes whenever the mod writes a new icon export (see IconFiles).</summary>
+        public string IconsVersion { get; set; }
+    }
+
+    /// <summary>
+    /// Item icons exported by the mod for the app: %LOCALAPPDATA%\VSEvolutionHelper\icons\icons.json plus one raw
+    /// RGBA file per texture sheet (8-byte header: width, height as little-endian ints; rows top to bottom).
+    /// </summary>
+    public sealed class IconIndex
+    {
+        public string Version { get; set; }
+        public List<IconSheet> Sheets { get; set; } = new List<IconSheet>();
+        public List<IconRect> Icons { get; set; } = new List<IconRect>();
+    }
+
+    public sealed class IconSheet
+    {
+        public string File { get; set; }
+        public int Width { get; set; }
+        public int Height { get; set; }
+    }
+
+    /// <summary>Where an item's icon sits in a sheet, in pixels from the top-left.</summary>
+    public sealed class IconRect
+    {
+        public string Id { get; set; }
+        public int Sheet { get; set; }
+        public int X { get; set; }
+        public int Y { get; set; }
+        public int W { get; set; }
+        public int H { get; set; }
     }
 
     public sealed class HeldItem
@@ -73,5 +106,10 @@ namespace EvolutionHelper.Shared
         public bool LevelUpOpen { get; set; }
         /// <summary>Weapon/passive ids currently offered on the level-up screen, in card order.</summary>
         public List<string> Offered { get; set; } = new List<string>();
+        /// <summary>
+        /// Items that can still be offered this run (the game's level-up store: unlocked, not banished, not sealed,
+        /// allowed for this character), or null if unknown.
+        /// </summary>
+        public List<string> Pool { get; set; }
     }
 }

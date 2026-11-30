@@ -46,6 +46,13 @@ namespace EvolutionHelper
             _dirtyAt = DateTime.UtcNow;
         }
 
+        /// <summary>Rebuild soon with the current data source (e.g. unlocks changed).</summary>
+        public static void MarkDirty()
+        {
+            _dirty = true;
+            _dirtyAt = DateTime.UtcNow;
+        }
+
         /// <summary>Main thread, every frame: build once the data has settled.</summary>
         public static void Tick()
         {
@@ -129,6 +136,7 @@ namespace EvolutionHelper
                 var data = new Dictionary<string, WeaponData>();
                 foreach (var (type, d) in level1) data[type.ToString()] = d;
                 _data = data;
+                catalog.IconsVersion = IconExporter.Export(catalog);
                 Index = new CatalogIndex(catalog);
                 Version++;
                 MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes.");

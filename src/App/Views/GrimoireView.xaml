@@ -12,7 +12,11 @@
             <WrapPanel x:Name="KindPills" />
             <DockPanel Margin="0,0,0,8">
                 <TextBlock x:Name="Count" DockPanel.Dock="Right" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                <CheckBox x:Name="OnlyReach" Content="Only what I'm building toward" Checked="Filter_Changed" Unchecked="Filter_Changed" />
+                <WrapPanel>
+                    <CheckBox x:Name="OnlyReach" Content="Only what I'm building toward" Checked="Filter_Changed" Unchecked="Filter_Changed" Margin="0,0,16,4" />
+                    <CheckBox x:Name="ShowLocked" Content="Show locked" Checked="Filter_Changed" Unchecked="Filter_Changed" Margin="0,0,0,4"
+                              ToolTip="Evolutions that need something you haven't unlocked (or have sealed, or in a run: banished / not on offer)" />
+                </WrapPanel>
             </DockPanel>
         </StackPanel>
         <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
