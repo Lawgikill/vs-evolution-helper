@@ -82,6 +82,8 @@ namespace VSEvolutionHelper.Core
         public bool CloseWithGame { get; set; } = true;
         /// <summary>Unused since 0.3.0 (updates are announced with a popup); kept so older settings files load.</summary>
         public bool AutoUpdate { get; set; } = true;
+        /// <summary>Items and evolutions to always pick (read by the mod too, to highlight them on level-up cards).</summary>
+        public List<string> Priorities { get; set; } = new List<string>();
         public bool AlwaysOnTop { get; set; }
         public double? Left { get; set; }
         public double? Top { get; set; }

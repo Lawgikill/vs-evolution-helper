@@ -30,6 +30,7 @@ namespace VSEvolutionHelper.Views
             {
                 if ((change & (SessionChange.Catalog | SessionChange.Held | SessionChange.Connection)) != 0) Render();
             };
+            PriorityStore.Changed += Render; // stars on the chips
             Render();
         }
 

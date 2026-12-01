@@ -1,6 +1,11 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
 using EvolutionHelper.Shared;
 using VSEvolutionHelper.Core;
 using VSEvolutionHelper.UI;
@@ -12,13 +17,19 @@ namespace VSEvolutionHelper.Views
     {
         private AppController _app;
 
-        public LiveView() { InitializeComponent(); }
+        public LiveView()
+        {
+            InitializeComponent();
+            PriorityList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(PriorityRemove_Click));
+            PriorityMatches.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(PriorityMatch_Click));
+        }
 
         internal void Attach(AppController app)
         {
             _app = app;
             app.Session.Changed += change => { if ((change & (SessionChange.State | SessionChange.Catalog | SessionChange.Connection)) != 0) Render(); };
             app.Changed += () => { if (!_app.Session.Connected) Render(); };
+            PriorityStore.Changed += Render;
             Render();
         }
 
@@ -26,6 +37,7 @@ namespace VSEvolutionHelper.Views
         {
             var session = _app.Session;
             var status = _app.Status;
+            RenderPriorities();
 
             if (!session.Connected)
             {
@@ -65,6 +77,98 @@ namespace VSEvolutionHelper.Views
             Passives.ItemsSource = passives;
             NoWeapons.Visibility = weapons.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             NoPassives.Visibility = passives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ---- Priority picks ----
+
+        private void RenderPriorities()
+        {
+            var idx = _app.Session.Index;
+            PriorityList.ItemsSource = PriorityStore.Ids.Select(id => new PriorityItemVM
+            {
+                Id = id,
+                Name = idx?.NameOf(id) ?? EvolutionHelper.Shared.CatalogIndex.Prettify(id),
+                Icon = IconStore.For(id),
+                ToolTip = idx != null && idx.IsResult(id) ? "Its ingredients light up until you've made it" : "Lights up every time it's offered",
+            }).ToList();
+        }
+
+        private List<PriorityItemVM> Matches(string query)
+        {
+            var idx = _app.Session.Index;
+            if (idx == null || query.Length == 0) return new List<PriorityItemVM>();
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            return idx.Catalog.Items
+                .Where(i => !PriorityStore.IsPriority(i.Id) && !string.IsNullOrWhiteSpace(i.Name) && i.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                .OrderBy(i => i.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                .ThenBy(i => i.Hidden)
+                .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
+                .Where(i => seen.Add(i.Name))
+                .Take(8)
+                .Select(i => new PriorityItemVM
+                {
+                    Id = i.Id,
+                    Name = i.Name,
+                    Icon = IconStore.For(i.Id),
+                    Kind = i.Evolved ? (idx.IsResult(i.Id) ? idx.KindOf(idx.RecipesProducing(i.Id)[0]) : "Evolution") : i.Passive ? "Passive" : "Weapon",
+                })
+                .ToList();
+        }
+
+        private void PriorityAdd_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            var query = (PriorityAdd.Text ?? "").Trim();
+            PriorityAddHint.Visibility = PriorityAdd.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            var matches = Matches(query);
+            PriorityMatches.ItemsSource = matches;
+            PriorityPopup.IsOpen = matches.Count > 0;
+        }
+
+        private void PriorityAdd_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            var matches = PriorityMatches.ItemsSource as List<PriorityItemVM>;
+            if (e.Key == Key.Enter && matches != null && matches.Count > 0) { AddPriority(matches[0].Id); e.Handled = true; }
+            else if (e.Key == Key.Escape) { PriorityPopup.IsOpen = false; e.Handled = true; }
+            else if (e.Key == Key.Down && PriorityPopup.IsOpen)
+            {
+                PriorityMatches.UpdateLayout();
+                if (PriorityMatches.ItemContainerGenerator.ContainerFromIndex(0) is DependencyObject first)
+                {
+                    var button = FindChild<Button>(first);
+                    button?.Focus();
+                }
+                e.Handled = true;
+            }
+        }
+
+        private void PriorityMatch_Click(object sender, RoutedEventArgs e)
+        {
+            if ((e.OriginalSource as Button)?.Tag is string id) AddPriority(id);
+        }
+
+        private void PriorityRemove_Click(object sender, RoutedEventArgs e)
+        {
+            if ((e.OriginalSource as Button)?.Tag is string id) PriorityStore.Remove(id);
+        }
+
+        private void AddPriority(string id)
+        {
+            PriorityStore.Add(id);
+            PriorityAdd.Text = "";
+            PriorityPopup.IsOpen = false;
+            PriorityAdd.Focus();
+        }
+
+        private static T FindChild<T>(DependencyObject parent) where T : DependencyObject
+        {
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            {
+                var child = VisualTreeHelper.GetChild(parent, i);
+                if (child is T match) return match;
+                var deeper = FindChild<T>(child);
+                if (deeper != null) return deeper;
+            }
+            return null;
         }
 
         private void ShowStatus(string title, string text)

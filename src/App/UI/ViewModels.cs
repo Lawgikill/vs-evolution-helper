@@ -17,6 +17,9 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush Yellow = Make(0xF2, 0xE3, 0x5C);
         public static readonly Brush Red = Make(0xFF, 0x6B, 0x6B);
         public static readonly Brush ChipBackground = Make(0x29, 0x29, 0x34);
+        public static readonly Brush Panel = Make(0x1F, 0x1F, 0x28);
+        /// <summary>Card background for a priority pick: the panel with a gold wash.</summary>
+        public static readonly Brush PriorityPanel = Make(0x3A, 0x33, 0x1E);
         public static readonly Brush Transparent = Brushes.Transparent;
 
         private static Brush Make(byte r, byte g, byte b)
@@ -74,6 +77,12 @@ namespace VSEvolutionHelper.UI
         /// <summary>Fixed width for item chips in formulas (NaN = fit the text).</summary>
         public double Width { get; set; } = double.NaN;
 
+        /// <summary>A gold star in front of priority picks.</summary>
+        public Visibility StarVisibility => PriorityStore.IsPriority(ItemId) ? Visibility.Visible : Visibility.Collapsed;
+        /// <summary>Items get a right-click menu to make them a priority pick (separators like "+" don't).</summary>
+        public bool HasItem => ItemId != null;
+        public string PriorityMenuText => PriorityStore.IsPriority(ItemId) ? "Remove from priority picks" : "★  Make this a priority pick";
+
         /// <summary>Unboxed text between chips, e.g. an arrow.</summary>
         public static ChipVM Plain(string text, Brush brush = null) =>
             new ChipVM { Text = text, Brush = brush ?? Palette.Muted, Background = Palette.Transparent, BorderThickness = new Thickness(0) };
@@ -108,6 +117,11 @@ namespace VSEvolutionHelper.UI
         public string Title { get; set; }
         public string Subtitle { get; set; }
         public Brush BorderBrush { get; set; } = Palette.Line;
+        public Thickness BorderThickness { get; set; } = new Thickness(1);
+        public Brush Background { get; set; } = Palette.Panel;
+        /// <summary>"Priority pick" or "Priority pick for Bloody Tear"; null if it isn't one.</summary>
+        public string PriorityText { get; set; }
+        public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
         public List<HintRowVM> Hints { get; set; } = new List<HintRowVM>();
         public string Empty { get; set; }
         public Visibility EmptyVisibility => Empty == null ? Visibility.Collapsed : Visibility.Visible;
@@ -250,6 +264,17 @@ namespace VSEvolutionHelper.UI
             if (hints.Count > 6) vm.Hints.Add(new HintRowVM { Lead = "", Chips = { ChipVM.Plain($"+{hints.Count - 6} more") } });
             if (hints.Count == 0)
                 vm.Empty = alreadyHeld ? "Another level doesn't move any evolution forward." : "Not part of an evolution you can still make.";
+
+            // Priority picks: as loud as the game's card (gold border, gold wash, badge).
+            var reason = PriorityLogic.Reason(idx, new HashSet<string>(PriorityStore.Ids), offered, held);
+            if (reason != null)
+            {
+                vm.PriorityText = PriorityLogic.Label(reason);
+                vm.BorderBrush = Palette.Gold;
+                vm.BorderThickness = new Thickness(2);
+                vm.Background = Palette.PriorityPanel;
+                if (vm.Empty != null) vm.Empty = vm.PriorityText + ".";
+            }
             return vm;
         }
 

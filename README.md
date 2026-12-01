@@ -12,6 +12,7 @@
   - `Whip 5/8 + Hollow Heart = Bloody Tear`: the result is gold when this choice gives you every ingredient, so only leveling is left.
   - `Spinach + Fire Wand · max = Hellfire`: what's still missing (red, with `· max` if it must be maxed), what you have (green) and what needs levels (yellow).
   - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character).
+  - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.

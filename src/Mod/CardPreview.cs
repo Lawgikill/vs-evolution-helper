@@ -28,7 +28,7 @@ namespace EvolutionHelper
         private static RectTransform _column;
         private static int _frames;
         private static bool _tall;
-        private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines)> Pending = new();
+        private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines, string Priority, Transform Card, TMP_Text Name)> Pending = new();
 
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
@@ -37,7 +37,7 @@ namespace EvolutionHelper
         {
             ("Whip", "Base Damage up by 5."),
             ("Magic Wand", "Fires 1 more projectile."),
-            ("Bracer", "Base projectile speed up by 10%."), // several hints: shows the spacing between hint lines
+            ("Crown", "Gains 8% more experience."), // a priority pick, if it's one in the companion
             ("Attractorb", "Pickup range up by 50%."), // two formulas with the held Santa Water and Umbra
             // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
@@ -77,11 +77,12 @@ namespace EvolutionHelper
             {
                 // Layout has run: the cards have their real sizes now, so the hints can be fitted like in a run.
                 if (_column != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_column);
-                foreach (var (text, lines) in Pending)
+                foreach (var (text, lines, priority, card, name) in Pending)
                 {
                     // Only the text box grows here (enough to check what fits), not the card behind it.
                     if (_tall) text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, text.rectTransform.rect.height + CardHeights.MaxExtra);
-                    CardAnnotator.Apply(text, lines, preview: true);
+                    CardAnnotator.Apply(text, lines, preview: true, priority: priority);
+                    CardHighlight.Set(card, name, priority != null);
                 }
                 Pending.Clear();
             }
@@ -215,7 +216,8 @@ namespace EvolutionHelper
                 if (desc != null)
                 {
                     desc.text = description;
-                    Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held))));
+                    Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held)),
+                        PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), copy.transform, nameText));
                 }
             }
             holder.SetActive(true);
@@ -255,9 +257,10 @@ namespace EvolutionHelper
                 rt.sizeDelta = new Vector2(CardWidth, TextHeight + 70f);
                 rt.anchoredPosition = new Vector2(0f, y);
                 card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
-                Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
+                var title = Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
                 var desc = Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, TextHeight), TextSize, true);
-                Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held))));
+                Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held)),
+                    PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), rt, title));
                 y -= 190f;
             }
             MelonLogger.Msg("Card preview: game card prefab not loaded, using look-alike cards");

@@ -69,6 +69,7 @@ namespace EvolutionHelper
                 CatalogBuilder.Tick();
                 CardPreview.Tick();
                 DevTools.Tick();
+                PriorityPicks.Tick();
                 var idx = CatalogBuilder.Index;
                 if (idx != null && CatalogBuilder.Version != _publishedCatalog)
                 {
@@ -104,7 +105,11 @@ namespace EvolutionHelper
             }
         }
 
-        public override void OnLateUpdate() => CardAnnotator.LateUpdate();
+        public override void OnLateUpdate()
+        {
+            CardAnnotator.LateUpdate();
+            try { CardHighlight.Pulse(); } catch (Exception ex) { CardAnnotator.LogOnce("Card highlight failed: " + ex.Message); }
+        }
 
         private bool CompanionHidesOverlay => HideOverlayWithCompanion.Value && Bridge.Connected;
         private bool OverlayVisible => _inRun && (CompanionHidesOverlay ? _showWhileCompanion : ShowOverlay.Value);

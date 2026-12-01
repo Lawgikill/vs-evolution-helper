@@ -49,6 +49,7 @@ namespace VSEvolutionHelper
             Log.Info($"Started VS Evolution Helper {BuildInfo.Version}" + (withGame ? " (game already running)" : ""));
 
             var settings = Settings.Load();
+            UI.PriorityStore.Init(settings);
             if (args.GameDir != null) settings.GamePathOverride = args.GameDir;
             if (args.SnapshotDir == null) RememberLocation(settings);
             var session = new Session(Dispatcher);
