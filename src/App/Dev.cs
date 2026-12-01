@@ -124,11 +124,12 @@ namespace VSEvolutionHelper
                 InRun = true,
                 Character = "Antonio Belpaese",
                 Stage = "Mad Forest",
-                FloorItems = pick || found ? null : new List<FloorItem>
+                FloorItems = found ? null : new List<FloorItem>
                 {
                     new FloorItem { Id = "ARMADIO", Direction = "↗", Screens = 2.5f },
                     new FloorItem { Id = Id("Pummarola"), Direction = "←", Screens = 0.5f, OnScreen = true },
                     new FloorItem { Id = Id("Spinach"), Direction = "↓", Screens = 1 },
+                    new FloorItem { Id = Id("Armor"), Direction = "↖", Screens = 4 }, // also offered at the demo level-up: "skip it"
                 }.Where(f => f.Id != null).ToList(),
                 Held = held,
                 LevelUpOpen = !pick && !found && !floor,

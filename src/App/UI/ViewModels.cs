@@ -122,6 +122,9 @@ namespace VSEvolutionHelper.UI
         /// <summary>"Priority pick" or "Priority pick for Bloody Tear"; null if it isn't one.</summary>
         public string PriorityText { get; set; }
         public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>It's lying on the stage: why to skip it here (null if not).</summary>
+        public string StageText { get; set; }
+        public Visibility StageVisibility => StageText == null ? Visibility.Collapsed : Visibility.Visible;
         public List<HintRowVM> Hints { get; set; } = new List<HintRowVM>();
         public string Empty { get; set; }
         public Visibility EmptyVisibility => Empty == null ? Visibility.Collapsed : Visibility.Visible;
@@ -225,7 +228,19 @@ namespace VSEvolutionHelper.UI
         /// One option on the level-up screen and what it does for your evolutions, matching the in-game card hints:
         /// "Ready", "Max Whip to Lv 8 → Bloody Tear", or "Empty Tome + Globus → Nitesco".
         /// </summary>
-        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
+        /// <summary>Which way and how far a floor item is: "↗ about 7.5 screens away".</summary>
+        public static string Where(FloorItem f)
+        {
+            if (f.OnScreen) return f.Direction + " on screen";
+            if (f.Screens <= 0) return f.Direction;
+            return f.Screens <= 1 ? f.Direction + " about 1 screen away" : $"{f.Direction} about {f.Screens:0.#} screens away";
+        }
+
+        /// <summary>
+        /// A choice, as on the level-up screen. With <paramref name="onStage"/> (the same item lying on the stage), a
+        /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot.
+        /// </summary>
+        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null, FloorItem onStage = null)
         {
             var vm = new OptionVM { Title = idx.NameOf(offered), Icon = IconStore.For(offered) };
             bool alreadyHeld = held.TryGetValue(offered, out var h);
@@ -279,6 +294,11 @@ namespace VSEvolutionHelper.UI
                 vm.BorderThickness = new Thickness(2);
                 vm.Background = Palette.PriorityPanel;
                 if (vm.Empty != null) vm.Empty = vm.PriorityText + ".";
+            }
+            if (onStage != null && FloorLogic.SuggestSkip(idx, offered, held, new[] { offered }, PriorityStore.Ids.ToList()))
+            {
+                vm.StageText = $"Lying on this stage ({Where(onStage)}): pick it up there instead. That doesn't use a slot, so keep this pick for something else.";
+                vm.BorderBrush = Palette.Red;
             }
             return vm;
         }

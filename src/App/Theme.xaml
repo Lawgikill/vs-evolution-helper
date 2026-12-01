@@ -608,11 +608,16 @@
                             Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding PriorityText}">
                         <TextBlock Text="★ PRIORITY" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
+                    <Border DockPanel.Dock="Right" Visibility="{Binding StageVisibility}" Background="{StaticResource Red}" CornerRadius="3"
+                            Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding StageText}">
+                        <TextBlock Text="ON STAGE · SKIP" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
+                    </Border>
                     <StackPanel Orientation="Horizontal">
                         <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>
+                <TextBlock Text="{Binding StageText}" Foreground="{StaticResource Red}" Visibility="{Binding StageVisibility}" Margin="0,4,0,0" TextWrapping="Wrap" />
                 <ItemsControl ItemsSource="{Binding Hints}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>

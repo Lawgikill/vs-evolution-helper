@@ -36,6 +36,8 @@ namespace EvolutionHelper
             /// <summary>Null, or why this is a priority pick ("" = the item itself, else the evolution it's for).</summary>
             public string Priority;
             public int PriorityVersion;
+            /// <summary>It's lying on the stage: suggest picking it up there instead (keeps the slot).</summary>
+            public bool OnStage;
         }
 
         /// <summary>How the game had sized a description before we touched it.</summary>
@@ -65,6 +67,7 @@ namespace EvolutionHelper
             var id = type.ToString();
             List<RichText.CardHint> lines = null;
             string priority = null;
+            bool onStage = false;
             if (Mod.AnnotateCards.Value)
             {
                 var idx = CatalogBuilder.EnsureBuilt();
@@ -73,15 +76,16 @@ namespace EvolutionHelper
                 onScreen.Add(id);
                 lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen));
                 priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held);
+                onStage = FloorLogic.SuggestSkip(idx, id, held, FloorItems.CurrentIds, PriorityPicks.Ids);
             }
             var card = new Card
             {
                 Ui = ui, Index = index, Offered = id, Lines = lines, Description = ui._Description?.text,
-                Priority = priority, PriorityVersion = PriorityPicks.Version,
+                Priority = priority, PriorityVersion = PriorityPicks.Version, OnStage = onStage,
             };
             Cards[ui.Pointer] = card;
             RestoreSizing(ui._Description);
-            if (HasText(card) && !Apply(ui._Description, lines, priority: priority)) _pageNeedsRoom = true;
+            if (HasText(card) && !Apply(ui._Description, lines, priority: priority, onStage: onStage)) _pageNeedsRoom = true;
             CardHighlight.Set(ui.transform, NameText(ui), priority != null, ui._Background);
         }
 
@@ -94,7 +98,7 @@ namespace EvolutionHelper
             CardHighlight.Set(ui.transform, NameText(ui), false);
         }
 
-        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null;
+        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null || c.OnStage;
 
         private static TMP_Text NameText(LevelUpItemUI ui) => ui._Name != null ? ui._Name.GetComponent<TextMeshProUGUI>() : null;
 
@@ -114,9 +118,9 @@ namespace EvolutionHelper
         /// Appends as many hint lines as fit at the description's normal size. Also used by the card preview.
         /// </summary>
         /// <returns>False if hint lines had to be left out or shrunk, i.e. the card could use more room.</returns>
-        public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null)
+        public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null, bool onStage = false)
         {
-            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null)) return true;
+            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && !onStage)) return true;
             lines = lines ?? new List<RichText.CardHint>();
             var text = tmp.text ?? string.Empty;
             if (text.Contains(Marker)) return true;
@@ -138,12 +142,14 @@ namespace EvolutionHelper
             // Same size on every card, never bigger than the description itself.
             float hintSize = Math.Min(HintSize, size);
             string priorityLine = priority == null ? null : PriorityLine(tmp, priority);
+            string stageLine = onStage ? StageLine(tmp) : null;
             string Compose(int shown, bool showMore, float atSize)
             {
                 var block = lines.Take(shown).Select(h => RichText.FormatCard(h, atSize, metrics)).ToList();
                 int hidden = lines.Count - shown;
                 if (hidden > 0 && showMore) block.Add($"<color={RichText.CardGrey}>+{hidden} more</color>");
                 if (priorityLine != null) block.Insert(0, priorityLine);
+                if (stageLine != null) block.Insert(0, stageLine);
                 // Absolute size so hints match across cards; the card's own line spacing is very tight, so hint lines
                 // (and the gap above them) get a little more air.
                 return description + HintSizeTag(atSize) +
@@ -163,7 +169,7 @@ namespace EvolutionHelper
             // back to the game's auto-size made hint lines vanish in real cards.)
             string chosen = null;
             int shownLines = 0;
-            int fewest = lines.Count == 0 ? 0 : 1; // with no formulas, the priority line alone
+            int fewest = lines.Count == 0 ? 0 : 1; // with no formulas, the priority / stage line alone
             for (int shown = Math.Min(Math.Max(1, Mod.CardLines.Value), lines.Count); shown >= fewest && chosen == null; shown--)
             {
                 foreach (var showMore in new[] { true, false })
@@ -280,10 +286,13 @@ namespace EvolutionHelper
                     if (card.PriorityVersion != PriorityPicks.Version && Mod.AnnotateCards.Value)
                     {
                         card.PriorityVersion = PriorityPicks.Version;
-                        var priority = PriorityLogic.Reason(CatalogBuilder.Index, PriorityPicks.Ids, card.Offered, HeldFor(card.Ui));
-                        if (priority != card.Priority)
+                        var held = HeldFor(card.Ui);
+                        var priority = PriorityLogic.Reason(CatalogBuilder.Index, PriorityPicks.Ids, card.Offered, held);
+                        var onStage = FloorLogic.SuggestSkip(CatalogBuilder.Index, card.Offered, held, FloorItems.CurrentIds, PriorityPicks.Ids);
+                        if (priority != card.Priority || onStage != card.OnStage)
                         {
                             card.Priority = priority;
+                            card.OnStage = onStage;
                             CardHighlight.Set(card.Ui.transform, NameText(card.Ui), priority != null, card.Ui._Background);
                             if (card.Description != null && (tmp.text ?? string.Empty).Contains(Marker))
                             {
@@ -299,7 +308,7 @@ namespace EvolutionHelper
                     // the hints again.
                     card.Description = tmp.text;
                     RestoreSizing(tmp);
-                    if (!Apply(tmp, card.Lines, priority: card.Priority)) _pageNeedsRoom = true;
+                    if (!Apply(tmp, card.Lines, priority: card.Priority, onStage: card.OnStage)) _pageNeedsRoom = true;
                 }
                 if (dead != null) foreach (var p in dead) Cards.Remove(p);
                 if (Mod.AnnotateCards.Value) UpdateHeights();
@@ -327,11 +336,18 @@ namespace EvolutionHelper
                 if (tmp == null || card.Description == null) continue;
                 RestoreSizing(tmp);
                 tmp.text = card.Description;
-                if (!Apply(tmp, card.Lines, priority: card.Priority)) _pageNeedsRoom = true;
+                if (!Apply(tmp, card.Lines, priority: card.Priority, onStage: card.OnStage)) _pageNeedsRoom = true;
             }
         }
 
         /// <summary>"★ PRIORITY PICK" (+ " for Bloody Tear") above the formulas, in the cards' dark gold.</summary>
+        /// <summary>"⚠ ON THIS STAGE: pick it up there instead", in the cards' dark red.</summary>
+        private static string StageLine(TMP_Text tmp)
+        {
+            var mark = CardHighlight.HasGlyph(tmp, '⚠') ? "⚠ " : "! ";
+            return $"<color={RichText.CardRed}><b>{mark}ON THIS STAGE</b>: pick it up there instead</color>";
+        }
+
         private static string PriorityLine(TMP_Text tmp, string reason)
         {
             var star = CardHighlight.HasGlyph(tmp, '★') ? "★ " : "";

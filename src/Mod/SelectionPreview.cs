@@ -43,8 +43,11 @@ namespace EvolutionHelper
             if (Time.unscaledTime < _nextCheck) return;
             _nextCheck = Time.unscaledTime + 1f;
             if (!File.Exists(Trigger)) return;
+            // The trigger file may list the items to show (game ids, comma-separated); otherwise they're picked.
+            string wanted = null;
+            try { wanted = File.ReadAllText(Trigger).Trim(); } catch { }
             try { File.Delete(Trigger); } catch { }
-            try { Build(); }
+            try { Build(wanted); }
             catch (Exception ex) { MelonLogger.Warning("Selection preview failed: " + ex); Cleanup(); }
         }
 
@@ -65,7 +68,7 @@ namespace EvolutionHelper
             _root = null;
         }
 
-        private static void Build()
+        private static void Build(string wanted)
         {
             var idx = CatalogBuilder.EnsureBuilt();
             var dm = CatalogBuilder.Source;
@@ -77,7 +80,7 @@ namespace EvolutionHelper
                 return;
             }
             var held = GameState.HeldMap(player);
-            var ids = Pick(idx, held);
+            var ids = string.IsNullOrEmpty(wanted) ? Pick(idx, held) : new List<string>(wanted.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
             var weapons = dm.GetConvertedWeapons();
 
             _root = new GameObject("EvolutionHelper.SelectionPreview");

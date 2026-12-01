@@ -18,11 +18,14 @@ namespace EvolutionHelper
         private static readonly string[] Arrows = { "→", "↗", "↑", "↖", "←", "↙", "↓", "↘" };
         private static bool _logged;
 
+        /// <summary>The ids lying on the stage as of the last read (four times a second during a run).</summary>
+        public static HashSet<string> CurrentIds { get; private set; } = new HashSet<string>();
+
         public static List<FloorItem> Read(GameManager gm, CharacterController player)
         {
             var items = new List<FloorItem>();
             var pickups = gm?.StagePickups;
-            if (pickups == null || player == null) return items;
+            if (pickups == null || player == null) { CurrentIds = new HashSet<string>(); return items; }
 
             var cam = Camera.main;
             float halfH = cam != null && cam.orthographic ? cam.orthographicSize : 0f;
@@ -45,6 +48,9 @@ namespace EvolutionHelper
                 }
                 items.Add(item);
             }
+            var ids = new HashSet<string>();
+            foreach (var f in items) ids.Add(f.Id);
+            CurrentIds = ids;
             if (!_logged && items.Count > 0)
             {
                 _logged = true;

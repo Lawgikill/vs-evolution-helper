@@ -71,11 +71,12 @@ namespace VSEvolutionHelper.Views
                 : state.CanQuickPause ? "Pause the run without the pause screen (same as P in the game)"
                 : "Not right now: the game is paused already (level-up, chest or the pause menu), or it's online co-op";
 
+            var onStage = OnStage(state);
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
-            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability)).ToList() : null;
+            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o))).ToList() : null;
             RenderFound(idx, state.Found, held, availability);
-            RenderPick(idx, state, held, availability);
+            RenderPick(idx, state, held, availability, onStage);
             RenderFloor(idx, state, held, availability);
 
             var reach = EvolutionLogic.InReach(idx, held, availability);
@@ -119,7 +120,7 @@ namespace VSEvolutionHelper.Views
         /// best first (priority picks, then what completes a recipe, then what moves one forward, then the game's
         /// order); the rest in one line.
         /// </summary>
-        private void RenderPick(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability)
+        private void RenderPick(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability, Dictionary<string, FloorItem> onStage)
         {
             var offered = state.PickOffered;
             bool picking = offered != null && offered.Count > 0;
@@ -131,13 +132,18 @@ namespace VSEvolutionHelper.Views
             PickHeader.Text = $"{what} ({offered.Count} options)";
             var priorities = new HashSet<string>(PriorityStore.Ids);
             var ranked = offered.Distinct()
-                .Select((id, order) => new { Id = id, Order = order, Score = PickScore(idx, id, held, availability, priorities) })
+                .Select((id, order) => new
+                {
+                    Id = id, Order = order,
+                    // Lying on the stage: last among the cards (picked up there, it doesn't use the pick).
+                    Score = FloorLogic.SuggestSkip(idx, id, held, onStage.Keys, priorities) ? 1 : PickScore(idx, id, held, availability, priorities),
+                })
                 .ToList();
             PickChoices.ItemsSource = ranked.Where(r => r.Score > 0)
                 .OrderByDescending(r => r.Score).ThenBy(r => r.Order)
                 .Select(r =>
                 {
-                    var vm = Vm.Option(idx, r.Id, held, availability);
+                    var vm = Vm.Option(idx, r.Id, held, availability, Floor(onStage, r.Id));
                     vm.CardWidth = Vm.OptionCardWidth; // in columns, like the Grimoire
                     vm.CardMargin = new Thickness(0, 0, 8, 8);
                     return vm;
@@ -172,12 +178,20 @@ namespace VSEvolutionHelper.Views
                 .ToList();
         }
 
-        private static string Where(FloorItem f)
+        private static string Where(FloorItem f) => Vm.Where(f);
+
+        /// <summary>The weapons and passives lying on the stage, by id.</summary>
+        private static Dictionary<string, FloorItem> OnStage(LiveState state)
         {
-            if (f.OnScreen) return f.Direction + " on screen";
-            if (f.Screens <= 0) return f.Direction;
-            return f.Screens <= 1 ? f.Direction + " about 1 screen away" : $"{f.Direction} about {f.Screens:0.#} screens away";
+            var map = new Dictionary<string, FloorItem>();
+            if (state.FloorItems != null)
+                foreach (var f in state.FloorItems)
+                    if (f?.Id != null && !map.ContainsKey(f.Id)) map[f.Id] = f;
+            return map;
         }
+
+        private static FloorItem Floor(Dictionary<string, FloorItem> onStage, string id) =>
+            id != null && onStage.TryGetValue(id, out var f) ? f : null;
 
         private static int PickScore(CatalogIndex idx, string id, Dictionary<string, HeldItem> held, Availability availability, HashSet<string> priorities)
         {

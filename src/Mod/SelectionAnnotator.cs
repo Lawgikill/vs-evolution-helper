@@ -56,6 +56,13 @@ namespace EvolutionHelper
                 item.Hint = RichText.CompactHint(hints);
                 item.ShortHint = RichText.CompactHint(hints, resultOnly: true);
                 item.Priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, item.Id, held);
+                if (FloorLogic.SuggestSkip(idx, item.Id, held, FloorItems.CurrentIds, PriorityPicks.Ids))
+                {
+                    // Lying on the stage: taking it here would waste the pick (it's free to grab there).
+                    var mark = CardHighlight.HasGlyph(ui._Name, '⚠') ? "⚠ " : "! ";
+                    item.Hint = $"<color={RichText.Red}>{mark}On stage: skip it</color>";
+                    item.ShortHint = $"<color={RichText.Red}>{mark}On stage</color>";
+                }
             }
             Items[ui.Pointer] = item;
             Restore(ui._Name);
