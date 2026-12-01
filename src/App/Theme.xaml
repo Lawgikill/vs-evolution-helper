@@ -15,6 +15,8 @@
     <SolidColorBrush x:Key="Red" Color="#FFFF6B6B" />
     <SolidColorBrush x:Key="Dark" Color="#FF1A1A1A" />
 
+    <ui:CardMaxWidth x:Key="CardMaxWidth" />
+
     <ItemsPanelTemplate x:Key="WrapPanelTemplate">
         <WrapPanel />
     </ItemsPanelTemplate>
@@ -593,6 +595,12 @@
         <!-- Full width for level-up choices; fixed width in columns for the pick-any-one list (OptionVM.CardWidth) -->
         <Border Style="{StaticResource Card}" BorderBrush="{Binding BorderBrush}" BorderThickness="{Binding BorderThickness}" Background="{Binding Background}"
                 Width="{Binding CardWidth}" Margin="{Binding CardMargin}" VerticalAlignment="Top">
+            <Border.MaxWidth>
+                <MultiBinding Converter="{StaticResource CardMaxWidth}">
+                    <Binding Path="ActualWidth" RelativeSource="{RelativeSource AncestorType=ItemsControl}" />
+                    <Binding Path="CardMargin" />
+                </MultiBinding>
+            </Border.MaxWidth>
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />

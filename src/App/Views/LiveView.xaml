@@ -46,6 +46,14 @@
                     <TextBlock x:Name="PickRest" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
                 </StackPanel>
 
+                <!-- Weapons and passives lying on the stage: which way, how far, and what each is worth -->
+                <StackPanel x:Name="FloorPanel">
+                    <TextBlock Text="ON THIS STAGE" Style="{StaticResource SectionHeader}" Margin="0,16,0,2" />
+                    <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Weapons and passives lying on the stage: which way they are from you, how far (in screens), and what each is worth." />
+                    <ItemsControl x:Name="FloorChoices" ItemTemplate="{StaticResource OptionTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                </StackPanel>
+
                 <TextBlock Text="EVOLUTIONS IN REACH" Style="{StaticResource SectionHeader}" />
                 <TextBlock x:Name="NoneInReach" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                            Text="Nothing yet. Pick up a weapon or passive that's part of an evolution and it shows up here." />

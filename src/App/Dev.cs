@@ -21,6 +21,7 @@ namespace VSEvolutionHelper
         public bool Demo;           // --demo: show a made-up run
         public bool DemoPick;       // --demo-pick: ... on the Arma Dio pick-any-passive screen
         public bool DemoFound;      // --demo-found: ... on the "Weapon Found!" screen (Arma Dio)
+        public bool DemoFloor;      // --demo-floor: ... with no screen open, so "On this stage" shows near the top
         public string SnapshotDir;  // --snapshot <dir>: save each tab as PNG, then exit
         public bool PortableDotnet; // --portable-dotnet: with --cli install, install the private .NET runtime even if .NET 6 is on the system
         public int? CheckEverySeconds; // --check-every <seconds>: update-check interval (testing; default 2 hours)
@@ -40,6 +41,7 @@ namespace VSEvolutionHelper
                     case "--demo": c.Demo = true; break;
                     case "--demo-pick": c.Demo = c.DemoPick = true; break;
                     case "--demo-found": c.Demo = c.DemoFound = true; break;
+                    case "--demo-floor": c.Demo = c.DemoFloor = true; break;
                     case "--snapshot": c.SnapshotDir = Next(); break;
                     case "--portable-dotnet": c.PortableDotnet = true; break;
                     case "--check-every": if (int.TryParse(Next(), out var secs) && secs > 0) c.CheckEverySeconds = secs; break;
@@ -97,7 +99,7 @@ namespace VSEvolutionHelper
         }
 
         /// <summary>A plausible mid-run state built from the cached catalog, to preview the Live tab.</summary>
-        public static void InjectDemo(Session session, bool pick = false, bool found = false)
+        public static void InjectDemo(Session session, bool pick = false, bool found = false, bool floor = false)
         {
             var idx = session.Index;
             if (idx == null) { Log.Warn("--demo needs a cached catalog (run the game with the mod once)."); return; }
@@ -122,8 +124,14 @@ namespace VSEvolutionHelper
                 InRun = true,
                 Character = "Antonio Belpaese",
                 Stage = "Mad Forest",
+                FloorItems = pick || found ? null : new List<FloorItem>
+                {
+                    new FloorItem { Id = "ARMADIO", Direction = "↗", Screens = 2.5f },
+                    new FloorItem { Id = Id("Pummarola"), Direction = "←", Screens = 0.5f, OnScreen = true },
+                    new FloorItem { Id = Id("Spinach"), Direction = "↓", Screens = 1 },
+                }.Where(f => f.Id != null).ToList(),
                 Held = held,
-                LevelUpOpen = !pick && !found,
+                LevelUpOpen = !pick && !found && !floor,
                 CanQuickPause = !pick && !found,
                 Minimap = new MinimapState { On = true, Width = 300, Opacity = 0.9f, Zoom = 1, ZoomMin = 0.1f, ZoomMax = 5, Shown = true },
                 Offered = pick || found ? new List<string>() : new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),

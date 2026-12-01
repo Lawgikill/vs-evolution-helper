@@ -60,6 +60,7 @@ namespace EvolutionHelper
             state.Held = Held(player);
             state.Character = CharacterName(player);
             state.Stage = StageName(gm);
+            try { state.FloorItems = FloorItems.Read(gm, player); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the stage's floor items failed: " + ex.Message); }
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
             if (state.LevelUpOpen) state.Offered = CardAnnotator.OfferedIds();
             try { Screens.Fill(state); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the pick screens failed: " + ex.Message); }

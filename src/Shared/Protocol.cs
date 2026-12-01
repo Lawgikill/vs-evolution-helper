@@ -177,6 +177,8 @@ namespace EvolutionHelper.Shared
         public List<string> Offered { get; set; } = new List<string>();
         /// <summary>The weapon or passive on the "Weapon Found!" screen, or null when it isn't open.</summary>
         public string Found { get; set; }
+        /// <summary>Weapons and passives lying on the stage (not yet picked up), with which way and how far.</summary>
+        public List<FloorItem> FloorItems { get; set; }
         /// <summary>The minimap's settings (also outside runs, so the companion's Minimap tab can show them).</summary>
         public MinimapState Minimap { get; set; }
         /// <summary>The run is held by the quick pause (P in the game, or the companion's Pause button).</summary>
@@ -191,6 +193,18 @@ namespace EvolutionHelper.Shared
         /// allowed for this stage and character), or null if unknown.
         /// </summary>
         public List<string> Pool { get; set; }
+    }
+
+    /// <summary>A weapon or passive lying on the stage. Rounded, so it only changes when the answer does.</summary>
+    public sealed class FloorItem
+    {
+        public string Id { get; set; }
+        /// <summary>Which way it is from you: one of → ↗ ↑ ↖ ← ↙ ↓ ↘.</summary>
+        public string Direction { get; set; }
+        /// <summary>How far, in screens of the game's view (to the nearest half); 0 when unknown.</summary>
+        public float Screens { get; set; }
+        /// <summary>It's in view right now.</summary>
+        public bool OnScreen { get; set; }
     }
 
     /// <summary>The in-game minimap's settings, kept by the mod (the M key and its +/- buttons change them too).</summary>

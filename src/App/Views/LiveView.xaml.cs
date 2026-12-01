@@ -76,6 +76,7 @@ namespace VSEvolutionHelper.Views
             Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability)).ToList() : null;
             RenderFound(idx, state.Found, held, availability);
             RenderPick(idx, state, held, availability);
+            RenderFloor(idx, state, held, availability);
 
             var reach = EvolutionLogic.InReach(idx, held, availability);
             InReach.ItemsSource = reach.Select(v => Vm.Recipe(v, live: true, showMeta: false)).ToList();
@@ -145,6 +146,37 @@ namespace VSEvolutionHelper.Views
             var rest = ranked.Where(r => r.Score == 0).Select(r => idx.NameOf(r.Id)).ToList();
             PickRest.Text = rest.Count == 0 ? "" : "In no evolution you can still make: " + string.Join(", ", rest);
             PickRest.Visibility = rest.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        /// <summary>"On this stage": priority picks first, then the nearest, each with which way and how far it is.</summary>
+        private void RenderFloor(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability)
+        {
+            var floor = state.FloorItems;
+            bool any = floor != null && floor.Count > 0;
+            FloorPanel.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
+            if (!any) { FloorChoices.ItemsSource = null; return; }
+            var priorities = new HashSet<string>(PriorityStore.Ids);
+            FloorChoices.ItemsSource = floor
+                .OrderByDescending(f => PriorityLogic.Reason(idx, priorities, f.Id, held) != null)
+                .ThenBy(f => f.OnScreen ? 0 : 1).ThenBy(f => f.Screens)
+                .Select(f =>
+                {
+                    var vm = Vm.Option(idx, f.Id, held, availability);
+                    vm.Subtitle = Where(f) + "  ·  " + vm.Subtitle;
+                    var description = idx.Item(f.Id)?.Description;
+                    if (vm.Hints.Count == 0 && vm.PriorityText == null && !string.IsNullOrWhiteSpace(description)) vm.Empty = description;
+                    vm.CardWidth = Vm.OptionCardWidth;
+                    vm.CardMargin = new Thickness(0, 0, 8, 8);
+                    return vm;
+                })
+                .ToList();
+        }
+
+        private static string Where(FloorItem f)
+        {
+            if (f.OnScreen) return f.Direction + " on screen";
+            if (f.Screens <= 0) return f.Direction;
+            return f.Screens <= 1 ? f.Direction + " about 1 screen away" : $"{f.Direction} about {f.Screens:0.#} screens away";
         }
 
         private static int PickScore(CatalogIndex idx, string id, Dictionary<string, HeldItem> held, Availability availability, HashSet<string> priorities)
