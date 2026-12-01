@@ -64,6 +64,7 @@ namespace VSEvolutionHelper.UI
         public System.Windows.Media.ImageSource Icon { get; set; }
         public string Kind { get; set; }
         public string ToolTip { get; set; }
+        public double Width { get; set; } = double.NaN;
     }
 
     /// <summary>

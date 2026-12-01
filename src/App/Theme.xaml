@@ -482,16 +482,16 @@
     </DataTemplate>
 
     <!-- A priority pick on the Live tab, with a button to remove it -->
+    <!-- A priority pick on the Live tab: the standard chip's size and padding (ChipTemplate), gold, with a remove button -->
     <DataTemplate x:Key="PriorityChipTemplate">
-        <Border Background="#26FFD24A" BorderBrush="{StaticResource Gold}" BorderThickness="1" CornerRadius="3" Padding="6,2,2,2" Margin="0,2,6,2"
-                ToolTip="{Binding ToolTip}">
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="★" Foreground="{StaticResource Gold}" Margin="0,0,4,0" VerticalAlignment="Center" />
-                <Image Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" />
-                <Button Content="✕" Tag="{Binding Id}" Padding="6,0" Margin="6,0,0,0" Background="Transparent" BorderBrush="Transparent"
-                        Foreground="{StaticResource Muted}" ToolTip="Remove from priority picks" />
-            </StackPanel>
+        <Border Background="#26FFD24A" BorderBrush="{StaticResource Gold}" BorderThickness="1" CornerRadius="3" Padding="4,1,0,1" Margin="0,2,6,2"
+                Width="{Binding Width}" ToolTip="{Binding ToolTip}">
+            <DockPanel>
+                <Button DockPanel.Dock="Right" Content="✕" Tag="{Binding Id}" Padding="3,0" Margin="0" Background="Transparent" BorderBrush="Transparent"
+                        Foreground="{StaticResource Muted}" ToolTip="Remove from priority picks" VerticalAlignment="Center" />
+                <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+            </DockPanel>
         </Border>
     </DataTemplate>
 

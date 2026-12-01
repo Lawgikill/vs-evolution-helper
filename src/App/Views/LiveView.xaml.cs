@@ -81,16 +81,34 @@ namespace VSEvolutionHelper.Views
 
         // ---- Priority picks ----
 
+        /// <summary>Weapons, then passives, then evolutions (and unions), each alphabetical; in the standard chip width.</summary>
         private void RenderPriorities()
         {
             var idx = _app.Session.Index;
-            PriorityList.ItemsSource = PriorityStore.Ids.Select(id => new PriorityItemVM
-            {
-                Id = id,
-                Name = idx?.NameOf(id) ?? EvolutionHelper.Shared.CatalogIndex.Prettify(id),
-                Icon = IconStore.For(id),
-                ToolTip = idx != null && idx.IsResult(id) ? "Its ingredients light up until you've made it" : "Lights up every time it's offered",
-            }).ToList();
+            PriorityList.ItemsSource = PriorityStore.Ids
+                .Select(id => new PriorityItemVM
+                {
+                    Id = id,
+                    Name = idx?.NameOf(id) ?? EvolutionHelper.Shared.CatalogIndex.Prettify(id),
+                    Icon = IconStore.For(id),
+                    Width = Vm.ChipWidth,
+                })
+                .OrderBy(p => PriorityRank(idx, p.Id))
+                .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
+                .Select(p =>
+                {
+                    p.ToolTip = p.Name + ": " + (idx != null && idx.IsResult(p.Id) ? "its ingredients light up until you've made it" : "lights up every time it's offered");
+                    return p;
+                })
+                .ToList();
+        }
+
+        private static int PriorityRank(EvolutionHelper.Shared.CatalogIndex idx, string id)
+        {
+            var item = idx?.Item(id);
+            if (item == null) return idx != null && idx.IsResult(id) ? 2 : 3; // unknown: last
+            if (item.Evolved || idx.IsResult(id)) return 2;
+            return item.Passive ? 1 : 0;
         }
 
         private List<PriorityItemVM> Matches(string query)
