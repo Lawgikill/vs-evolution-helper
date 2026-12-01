@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using Il2CppVampireSurvivors;
+using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.UI;
 using Il2CppVampireSurvivors.Framework;
 using MelonLoader;
@@ -43,8 +44,10 @@ namespace EvolutionHelper
                     ScreenCapture.CaptureScreenshot(File("EvolutionHelper_shot.png"));
                     MelonLogger.Msg("[dev] screenshot saved");
                 }
-                if (Take("EvolutionHelper.layout", out _)) DumpLevelUpLayout();
+                if (Take("EvolutionHelper.layout", out _)) { DumpLevelUpLayout(); DumpSelectionLayout(); }
                 if (Take("EvolutionHelper.unlocks", out _)) DumpUnlocks();
+                if (Take("EvolutionHelper.map", out _)) DumpMap();
+                if (Take("EvolutionHelper.minimap", out var what)) Minimap.DevCommand(what);
             }
             catch (Exception ex) { MelonLogger.Warning("[dev] " + ex.Message); }
         }
@@ -140,6 +143,91 @@ namespace EvolutionHelper
             MelonLogger.Msg(sb.ToString());
         }
 
+        /// <summary>The open Arma Dio / Candybox grid: the page, and the first cells with their name boxes.</summary>
+        private static void DumpSelectionLayout()
+        {
+            var page = UnityEngine.Object.FindObjectOfType<WeaponSelectionPage>();
+            if (page == null) { MelonLogger.Msg("[dev] layout: no weapon selection page"); return; }
+            var sb = new StringBuilder();
+            sb.AppendLine("[dev] weapon selection layout:");
+            if (page._Container != null)
+            {
+                for (Transform t = page._Container; t != null; t = t.parent)
+                {
+                    Describe(sb, t, "  ^ ");
+                    if (t.GetComponent<Canvas>() != null) break;
+                }
+                int shown = Math.Min(page._Container.childCount, 3);
+                for (int i = 0; i < shown; i++)
+                {
+                    var cell = page._Container.GetChild(i);
+                    Tree(sb, cell, "    ", 2);
+                    var ui = cell.GetComponent<WeaponSelectionItemUI>();
+                    var name = ui != null ? ui._Name : null;
+                    if (name != null)
+                        sb.AppendLine($"      name: size {name.fontSize} auto {name.enableAutoSizing} ({name.fontSizeMin}-{name.fontSizeMax}) align {name.alignment} " +
+                                      $"wrap {name.textWrappingMode} overflow {name.overflowMode} lines {name.textInfo?.lineCount} text '{name.text?.Replace("\n", "\\n")}'");
+                }
+            }
+            MelonLogger.Msg(sb.ToString());
+        }
+
+        /// <summary>Logs how the pause screen's map and the HUD are laid out, and the minimap's state.</summary>
+        private static void DumpMap()
+        {
+            var gm = GM.Core;
+            if (gm == null) { MelonLogger.Msg("[dev] map: no game"); return; }
+            var sb = new StringBuilder();
+            sb.AppendLine("[dev] map:");
+            sb.AppendLine($"  paused {gm.IsPaused} pauseState {gm.IsInPauseGameState} hideMapInPause {gm.HideMapInPause} " +
+                          $"mapTokens {gm.MapTokens?.Count} stagePickups {gm.StagePickups?.Count}");
+            Minimap.Describe(sb);
+            var pause = Minimap.PausePageNow();
+            if (pause == null) sb.AppendLine("  no pause page");
+            else
+            {
+                sb.AppendLine($"  pause page: active {pause.gameObject.activeInHierarchy} hasMap {pause._hasMap} state {pause._State}");
+                var mm = pause._MapManager;
+                if (mm != null)
+                {
+                    sb.AppendLine($"  map manager: width {mm._width} height {mm._height} zoom {mm._zoom} manualZoom {mm._manualZoomFactor} " +
+                                  $"ratio {mm._mapRatioX},{mm._mapRatioY} sprite {mm._mapSpriteWidth}x{mm._mapSpriteHeight} " +
+                                  $"detailed '{mm._detailedMapSprite?.name}' spawned {mm._spawned?.Count} small {mm._smallSprites?.Count} grid {mm._gridLines?.Count}");
+                    sb.AppendLine("  map manager and up:");
+                    for (Transform t = mm.transform; t != null; t = t.parent) Describe(sb, t, "    ^ ");
+                    sb.AppendLine("  map manager tree:");
+                    Tree(sb, mm.transform, "    ", 3);
+                }
+                if (pause._Map != null && (mm == null || pause._Map.transform.Pointer != mm.transform.Pointer))
+                {
+                    sb.AppendLine("  pause page _Map tree:");
+                    Tree(sb, pause._Map.transform, "    ", 2);
+                }
+            }
+            var hud = gm.MainUI;
+            if (hud != null)
+            {
+                sb.AppendLine("  HUD and up:");
+                for (Transform t = hud.transform; t != null; t = t.parent) Describe(sb, t, "    ^ ");
+                sb.AppendLine("  HUD tree:");
+                Tree(sb, hud.transform, "    ", 1);
+                if (hud._EnemiesText != null) Describe(sb, hud._EnemiesText.transform, "  kills text: ");
+                if (hud._CoinsText != null) Describe(sb, hud._CoinsText.transform, "  coins text: ");
+                if (hud._PauseButton != null) Describe(sb, hud._PauseButton.transform, "  pause button: ");
+                if (hud._FastForwardButton != null) Describe(sb, hud._FastForwardButton.transform, "  fast forward: ");
+            }
+            MelonLogger.Msg(sb.ToString());
+        }
+
+        private static void Tree(StringBuilder sb, Transform t, string indent, int depth)
+        {
+            Describe(sb, t, indent);
+            if (depth <= 0) { if (t.childCount > 0) sb.Append(indent).Append("  (").Append(t.childCount).AppendLine(" children)"); return; }
+            int shown = Math.Min(t.childCount, 30);
+            for (int i = 0; i < shown; i++) Tree(sb, t.GetChild(i), indent + "  ", depth - 1);
+            if (t.childCount > shown) sb.Append(indent).Append("  ... ").Append(t.childCount - shown).AppendLine(" more");
+        }
+
         private static void Describe(StringBuilder sb, Transform t, string prefix)
         {
             var rt = t.TryCast<RectTransform>();
@@ -161,6 +249,14 @@ namespace EvolutionHelper
                 if (f != null) sb.Append($"(v {f.verticalFit})");
                 var le = c.TryCast<LayoutElement>();
                 if (le != null) sb.Append($"(min {le.minHeight}, pref {le.preferredHeight}, flex {le.flexibleHeight}, ignore {le.ignoreLayout})");
+                var canvas = c.TryCast<Canvas>();
+                if (canvas != null) sb.Append($"({canvas.renderMode}, scale {canvas.scaleFactor:0.###}, order {canvas.sortingOrder})");
+                var scaler = c.TryCast<CanvasScaler>();
+                if (scaler != null) sb.Append($"({scaler.uiScaleMode}, ref {scaler.referenceResolution.x}x{scaler.referenceResolution.y}, match {scaler.matchWidthOrHeight})");
+                var image = c.TryCast<Image>();
+                if (image != null) sb.Append($"(sprite '{image.sprite?.name}', color {image.color}, enabled {image.enabled})");
+                var group = c.TryCast<CanvasGroup>();
+                if (group != null) sb.Append($"(alpha {group.alpha})");
                 sb.Append(' ');
             }
             sb.AppendLine("]");

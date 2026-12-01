@@ -23,6 +23,11 @@ namespace EvolutionHelper
         internal static MelonPreferences_Entry<float> OverlayY;
         internal static MelonPreferences_Entry<int> FontSize;
         internal static MelonPreferences_Entry<int> MaxRows;
+        internal static MelonPreferences_Entry<bool> ShowMinimap;
+        internal static MelonPreferences_Entry<KeyCode> MinimapKey;
+        internal static MelonPreferences_Entry<float> MinimapWidth;
+        internal static MelonPreferences_Entry<float> MinimapZoom;
+        private bool _minimapKeyDown; // IMGUI repeats KeyDown while a key is held: one toggle per press
 
         private const float StateSeconds = 0.25f;
         private const float OverlaySeconds = 0.5f;
@@ -53,6 +58,10 @@ namespace EvolutionHelper
             OverlayY = cat.CreateEntry("OverlayY", 160f, "Overlay top edge, in pixels");
             FontSize = cat.CreateEntry("FontSize", 15, "Overlay font size");
             MaxRows = cat.CreateEntry("MaxRows", 12, "Maximum evolutions listed in the overlay");
+            ShowMinimap = cat.CreateEntry("ShowMinimap", true, "Show a small copy of the pause screen's map in the top-right corner during runs (when you have the map)");
+            MinimapKey = cat.CreateEntry("MinimapKey", KeyCode.M, "Key that shows/hides the minimap");
+            MinimapWidth = cat.CreateEntry("MinimapWidth", 300f, "Minimap width, in the game's UI units");
+            MinimapZoom = cat.CreateEntry("MinimapZoom", 0f, "Minimap zoom (set with its + and - buttons; 0 = the game's default)");
 
             Patches.Apply(HarmonyInstance);
             Bridge.Start(BuildInfo.Version);
@@ -68,6 +77,7 @@ namespace EvolutionHelper
             {
                 CatalogBuilder.Tick();
                 CardPreview.Tick();
+                SelectionPreview.Tick();
                 DevTools.Tick();
                 PriorityPicks.Tick();
                 var idx = CatalogBuilder.Index;
@@ -77,6 +87,7 @@ namespace EvolutionHelper
                     Bridge.PublishCatalog(idx.Catalog, idx.Catalog.GameVersion);
                 }
                 UnlockGuideBuilder.Tick(_inRun);
+                Minimap.Tick(_inRun);
 
                 float now = Time.unscaledTime;
                 if (now >= _nextState)
@@ -108,6 +119,7 @@ namespace EvolutionHelper
         public override void OnLateUpdate()
         {
             CardAnnotator.LateUpdate();
+            SelectionAnnotator.LateUpdate();
             try { CardHighlight.Pulse(); } catch (Exception ex) { CardAnnotator.LogOnce("Card highlight failed: " + ex.Message); }
         }
 
@@ -141,6 +153,11 @@ namespace EvolutionHelper
                 // Hotkey via IMGUI events: the legacy UnityEngine.Input API is not safe to call in this game.
                 var e = Event.current;
                 if (e != null && e.type == EventType.KeyDown && e.keyCode == ToggleKey.Value) Toggle();
+                if (e != null && e.keyCode == MinimapKey.Value && e.keyCode != KeyCode.None)
+                {
+                    if (e.type == EventType.KeyDown && !_minimapKeyDown) { _minimapKeyDown = true; if (_inRun) Minimap.Toggle(); }
+                    else if (e.type == EventType.KeyUp) _minimapKeyDown = false;
+                }
 
                 if (!OverlayVisible || string.IsNullOrEmpty(_overlayText)) return;
 

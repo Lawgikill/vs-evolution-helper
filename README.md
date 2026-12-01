@@ -14,6 +14,8 @@
   - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character).
   - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
+  - **The Arma Dio / Candybox grid** gets the same treatment: each item shows what it evolves into (`= Bloody Tear`, gold when it completes the recipe), and priority picks light up gold.
+- **A minimap** in the top-right corner while you play: a small copy of the pause screen's map, once you have the map (the Milky Way Map relic). Press **M** to show or hide it; its **+** and **−** buttons zoom.
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the level-up choices on screen with what each one is worth.
   - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
@@ -73,7 +75,10 @@ Create one of these files in the game's `UserData` folder while it runs (the mod
 |---|---|
 | `EvolutionHelper.preview` | Draws sample level-up cards with hints and saves `EvolutionHelper_preview.png`. May contain a hint line height in % to try, or `tall` for grown cards |
 | `EvolutionHelper.shot` | Saves a screenshot as `EvolutionHelper_shot.png` |
-| `EvolutionHelper.layout` | Logs how the open level-up page lays out its cards (`MelonLoader\Latest.log`) |
+| `EvolutionHelper.layout` | Logs how the open level-up page (or Arma Dio / Candybox grid) lays out its cards (`MelonLoader\Latest.log`) |
+| `EvolutionHelper.selection` | In a run: draws cells of the Arma Dio / Candybox grid with their hints and saves `EvolutionHelper_selection.png` (the game's own screen isn't opened) |
+| `EvolutionHelper.map` | Logs how the pause map and the HUD are laid out, and the minimap's state |
+| `EvolutionHelper.minimap` | `in` / `out` press the minimap's zoom buttons; `hit` checks that a click on them lands on them |
 | `EvolutionHelper.unlocks` | Writes the game's raw unlock, stage, character and item data plus your save's progress to `EvolutionHelper_*.json/.txt` |
 
 ### Release

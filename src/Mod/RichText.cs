@@ -142,6 +142,32 @@ namespace EvolutionHelper
             return c.Color == null ? text : $"<color={c.Color}>{text}</color>";
         }
 
+        /// <summary>
+        /// The best formula, short, for the small cells of the Arma Dio / Candybox grid: the other ingredients and the
+        /// result, "+ Whip 1/8 = Bloody Tear", in the bright colours (those cells have white text on grey), with
+        /// "+N" when the choice moves more evolutions forward. Null when it moves none.
+        /// </summary>
+        public static string CompactHint(List<CardHint> hints, bool resultOnly = false)
+        {
+            if (hints == null || hints.Count == 0) return null;
+            var cells = hints[0].Cells;
+            if (cells.Count < 2) return null;
+            var sb = new StringBuilder();
+            if (!resultOnly)
+                for (int i = 1; i < cells.Count - 1; i++) sb.Append("+ ").Append(Bright(cells[i])).Append(' ');
+            sb.Append("= ").Append(Bright(cells[cells.Count - 1]));
+            if (hints.Count > 1) sb.Append($" <color={Grey}>+{hints.Count - 1}</color>");
+            return sb.ToString();
+        }
+
+        private static string Bright(CardCell c)
+        {
+            var text = c.Icon + c.Name + c.Suffix;
+            string color = c.Color == CardGreen ? Green : c.Color == CardYellow ? Yellow : c.Color == CardRed ? Red
+                         : c.Color == CardGold ? Gold : null;
+            return color == null ? text : $"<color={color}>{text}</color>";
+        }
+
         private static string Pct(float v) => Math.Max(0f, v).ToString("0.##", CultureInfo.InvariantCulture);
 
         private static string Icon(string id)

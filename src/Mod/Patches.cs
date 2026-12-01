@@ -3,6 +3,7 @@ using HarmonyLib;
 using Il2CppVampireSurvivors;
 using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.Objects;
+using Il2CppVampireSurvivors.UI;
 using MelonLoader;
 
 namespace EvolutionHelper
@@ -18,6 +19,9 @@ namespace EvolutionHelper
             Hook(harmony, typeof(LevelUpItemUI), nameof(LevelUpItemUI.SetWeaponData), nameof(SetWeaponData_Postfix));
             Hook(harmony, typeof(LevelUpItemUI), nameof(LevelUpItemUI.SetItemData), nameof(ForgetCard_Postfix));
             Hook(harmony, typeof(LevelUpItemUI), nameof(LevelUpItemUI.SetLimitBreakData), nameof(ForgetCard_Postfix));
+            // The grid where you pick any passive (Arma Dio) or base weapon (Candybox).
+            Hook(harmony, typeof(WeaponSelectionItemUI), nameof(WeaponSelectionItemUI.SetData), nameof(SelectionItem_Postfix));
+            Hook(harmony, typeof(WeaponSelectionItemUI), nameof(WeaponSelectionItemUI.SetPenshinData), nameof(SelectionItem_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedData), nameof(DataChanged_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedDlcData), nameof(DataChanged_Postfix));
             // Unlocks: the save being applied, and new unlocks during play.
@@ -45,6 +49,12 @@ namespace EvolutionHelper
         {
             try { CardAnnotator.OnCardFilled(__instance, type, index); }
             catch (Exception ex) { CardAnnotator.LogOnce("Card annotation failed: " + ex); }
+        }
+
+        private static void SelectionItem_Postfix(WeaponSelectionItemUI __instance, WeaponType t)
+        {
+            try { SelectionAnnotator.OnFilled(__instance, t); }
+            catch (Exception ex) { CardAnnotator.LogOnce("Selection hints failed: " + ex); }
         }
 
         private static void ForgetCard_Postfix(LevelUpItemUI __instance)

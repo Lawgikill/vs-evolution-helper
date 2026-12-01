@@ -23,7 +23,11 @@ namespace EvolutionHelper
             public Image Layer;
             public TMP_Text Name;
             public string Prefix;
+            public string Group; // which screen lit it, so closing one screen doesn't switch off another's
         }
+
+        public const string LevelUp = "levelup";
+        public const string Selection = "selection";
 
         private static readonly Dictionary<IntPtr, Lit> Cards = new();
         private static bool _loggedGlyphs;
@@ -32,7 +36,7 @@ namespace EvolutionHelper
         /// Light up a card (or turn it off). <paramref name="card"/> is the card's root object; <paramref name="background"/>
         /// the game's background image for it, if it has its own object (the layer goes right above that).
         /// </summary>
-        public static void Set(Transform card, TMP_Text name, bool on, Image background = null)
+        public static void Set(Transform card, TMP_Text name, bool on, Image background = null, string group = LevelUp)
         {
             if (card == null) return;
             var key = card.Pointer;
@@ -51,7 +55,7 @@ namespace EvolutionHelper
                 index = background.transform.GetSiblingIndex() + 1;
             if (layer.transform.GetSiblingIndex() < index) index--; // moving it down shifts the ones after it
             layer.transform.SetSiblingIndex(index);
-            var lit = new Lit { Layer = layer, Name = name, Prefix = PrefixFor(name) };
+            var lit = new Lit { Layer = layer, Name = name, Prefix = PrefixFor(name), Group = group };
             Cards[key] = lit;
             AddStar(lit);
             Paint(lit);
@@ -71,11 +75,17 @@ namespace EvolutionHelper
             if (dead != null) foreach (var k in dead) Cards.Remove(k);
         }
 
-        /// <summary>The level-up screen closed: turn everything off.</summary>
-        public static void ClearAll()
+        /// <summary>A screen closed: turn off what it lit.</summary>
+        public static void ClearAll(string group = LevelUp)
         {
-            foreach (var lit in Cards.Values) TurnOff(lit);
-            Cards.Clear();
+            List<IntPtr> done = null;
+            foreach (var (key, lit) in Cards)
+            {
+                if (lit.Group != group) continue;
+                TurnOff(lit);
+                (done ??= new()).Add(key);
+            }
+            if (done != null) foreach (var k in done) Cards.Remove(k);
         }
 
         private static void Paint(Lit lit)
