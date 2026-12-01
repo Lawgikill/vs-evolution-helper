@@ -121,6 +121,7 @@ namespace VSEvolutionHelper
             {
                 InRun = true,
                 Character = "Antonio Belpaese",
+                Stage = "Mad Forest",
                 Held = held,
                 LevelUpOpen = !pick && !found,
                 CanQuickPause = !pick && !found,

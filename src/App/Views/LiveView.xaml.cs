@@ -60,8 +60,11 @@ namespace VSEvolutionHelper.Views
             var held = EvolutionLogic.HeldMap(state.Held);
             var availability = session.Availability();
 
-            CharacterText.Text = string.IsNullOrEmpty(state.Character) ? "" : "Playing as " + state.Character;
-            CharacterText.Visibility = string.IsNullOrEmpty(state.Character) ? Visibility.Collapsed : Visibility.Visible;
+            bool who = !string.IsNullOrEmpty(state.Character), where = !string.IsNullOrEmpty(state.Stage);
+            CharacterText.Text = who && where ? $"Playing as {state.Character} in {state.Stage}"
+                : who ? "Playing as " + state.Character
+                : where ? "Playing in " + state.Stage : "";
+            CharacterText.Visibility = who || where ? Visibility.Visible : Visibility.Collapsed;
             PauseButton.Content = state.QuickPaused ? "▶  Resume game" : "⏸  Pause game";
             PauseButton.IsEnabled = state.QuickPaused || state.CanQuickPause;
             PauseButton.ToolTip = state.QuickPaused ? "Carry on (same as P in the game)"

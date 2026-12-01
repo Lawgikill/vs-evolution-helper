@@ -59,6 +59,7 @@ namespace EvolutionHelper
             state.CanQuickPause = QuickPause.Paused || QuickPause.CanPauseNow(gm);
             state.Held = Held(player);
             state.Character = CharacterName(player);
+            state.Stage = StageName(gm);
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
             if (state.LevelUpOpen) state.Offered = CardAnnotator.OfferedIds();
             try { Screens.Fill(state); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the pick screens failed: " + ex.Message); }
@@ -76,6 +77,18 @@ namespace EvolutionHelper
             var pool = Unlocks.Pool();
             if (pool != null && onScreen != null) pool.AddRange(onScreen);
             return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked);
+        }
+
+        private static string StageName(Il2CppVampireSurvivors.Framework.GameManager gm)
+        {
+            try
+            {
+                var stage = gm.Stage;
+                if (stage == null) return null;
+                var name = stage.ActiveStageData?.stageName;
+                return string.IsNullOrWhiteSpace(name) ? stage.StageType.ToString() : name.Trim();
+            }
+            catch { return null; }
         }
 
         private static string CharacterName(CharacterController c)

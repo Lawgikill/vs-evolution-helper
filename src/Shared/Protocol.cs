@@ -169,6 +169,8 @@ namespace EvolutionHelper.Shared
     {
         public bool InRun { get; set; }
         public string Character { get; set; }
+        /// <summary>The stage's name, as the game shows it ("Mad Forest").</summary>
+        public string Stage { get; set; }
         public List<HeldItem> Held { get; set; } = new List<HeldItem>();
         public bool LevelUpOpen { get; set; }
         /// <summary>Weapon/passive ids currently offered on the level-up screen, in card order.</summary>
