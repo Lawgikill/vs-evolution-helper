@@ -30,9 +30,10 @@ namespace EvolutionHelper
 
             if (!CompanionCommands.TryParse(text, out var command, out var given)) { MelonLogger.Msg("Companion command not understood: " + text.Trim()); return; }
             if (DateTime.UtcNow - given > CompanionCommands.MaxAge) { MelonLogger.Msg($"Companion command '{command}' ignored: too old"); return; }
-            MelonLogger.Msg($"Companion command: {command}");
+            if (!command.StartsWith(CompanionCommands.Minimap, StringComparison.Ordinal)) MelonLogger.Msg($"Companion command: {command}"); // (sliders send many)
             if (command == CompanionCommands.Pause) QuickPause.Set(true);
             else if (command == CompanionCommands.Resume) QuickPause.Set(false);
+            else if (command.StartsWith(CompanionCommands.Minimap + ":", StringComparison.Ordinal)) Minimap.Apply(CompanionCommands.ParseMinimap(command));
         }
     }
 }

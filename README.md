@@ -15,12 +15,13 @@
   - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
   - **The Arma Dio / Candybox grid** gets the same treatment: each item shows what it evolves into (`= Bloody Tear`, gold when it completes the recipe), and priority picks light up gold. The companion's Live tab lists every option with its full formulas, best first (the grid points you there while the companion is open).
-- **A minimap** in the top-right corner while you play: a small copy of the pause screen's map, once you have the map (the Milky Way Map relic). Press **M** to show or hide it; its **+** and **−** buttons zoom.
+- **A minimap** in the top-right corner while you play: a small copy of the pause screen's map, once you have the map (the Milky Way Map relic). Press **M** to show or hide it; its **+** and **−** buttons zoom. Its size, opacity and zoom are on the companion's **Minimap** tab.
 - **A quick pause**: press **P** (or the Pause key) to freeze the run where it is, without the pause screen; press it again to carry on. The companion's Live tab has a **Pause game** button that does the same.
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the choices on screen with what each one is worth: level-ups, a "Weapon Found!" pickup, and the Arma Dio / Candybox grid.
   - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
   - **Unlocks**: pick a character and a stage to see which of your remaining unlocks that run can work on, split into the ones that need that particular character or stage (the reason to pick it) and the ones any run can do. Further down: what needs another character or stage, and what needs something unlocked first (with what that is). At the top, the character + stage combinations of yours that can work on the most. Progress counts (enemies defeated, items found) come from your save, and rewards that open an evolution you can't make yet are marked.
+  - **Minimap**: show or hide the in-game minimap and set its size, opacity and zoom with sliders.
   - The game's own item icons throughout.
   - **Setup**: one button to install, update, disable or remove the mod.
 

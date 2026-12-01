@@ -48,6 +48,7 @@ namespace EvolutionHelper
         public static LiveState Capture()
         {
             var state = new LiveState();
+            try { state.Minimap = Minimap.State(); } catch { }
             var gm = GM.Core;
             if (gm == null) return state;
             var player = MainPlayer();

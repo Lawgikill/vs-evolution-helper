@@ -18,6 +18,7 @@ namespace EvolutionHelper
         internal static MelonPreferences_Entry<KeyCode> MinimapKey;
         internal static MelonPreferences_Entry<float> MinimapWidth;
         internal static MelonPreferences_Entry<float> MinimapZoom;
+        internal static MelonPreferences_Entry<float> MinimapOpacity;
         internal static MelonPreferences_Entry<KeyCode> PauseKey;
         private bool _minimapKeyDown, _pauseKeyDown; // IMGUI repeats KeyDown while a key is held: one toggle per press
 
@@ -36,7 +37,8 @@ namespace EvolutionHelper
             ShowMinimap = cat.CreateEntry("ShowMinimap", true, "Show a small copy of the pause screen's map in the top-right corner during runs (when you have the map)");
             MinimapKey = cat.CreateEntry("MinimapKey", KeyCode.M, "Key that shows/hides the minimap");
             MinimapWidth = cat.CreateEntry("MinimapWidth", 300f, "Minimap width, in the game's UI units");
-            MinimapZoom = cat.CreateEntry("MinimapZoom", 0f, "Minimap zoom (set with its + and - buttons; 0 = the game's default)");
+            MinimapZoom = cat.CreateEntry("MinimapZoom", 0f, "Minimap zoom: the game's zoom factor, bigger shows more (its + and - buttons, or the companion; 0 = the game's default)");
+            MinimapOpacity = cat.CreateEntry("MinimapOpacity", 0.9f, "Minimap opacity, 0.1 to 1 (the companion's Minimap tab)");
             PauseKey = cat.CreateEntry("PauseKey", KeyCode.P, "Key that pauses the run without the pause screen (the Pause key works too)");
 
             Patches.Apply(HarmonyInstance);
@@ -65,6 +67,7 @@ namespace EvolutionHelper
                 }
                 UnlockGuideBuilder.Tick(_inRun);
                 Minimap.Tick(_inRun);
+                Minimap.SaveIfChanged();
                 QuickPause.Tick();
 
                 float now = Time.unscaledTime;

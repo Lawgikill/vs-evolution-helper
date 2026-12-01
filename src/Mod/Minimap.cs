@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
+using EvolutionHelper.Shared;
 using Il2CppInterop.Runtime;
 using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using Il2CppVampireSurvivors;
@@ -23,7 +24,9 @@ namespace EvolutionHelper
         private const string HolderName = "EvolutionHelper.Minimap";
         private const float RefreshSeconds = 0.5f;
         private const float Margin = 10f;          // from the screen edge and the HUD items above it, in HUD units
-        private const float Opacity = 0.9f;
+        // The game's limits for the map zoom factor (MapManager._manualZoomInCap / _manualZoomOutCap), for when no map exists yet.
+        private const float ZoomClosest = 0.1f, ZoomWidest = 5f;
+        private static float Opacity => Mathf.Clamp(Mod.MinimapOpacity.Value, 0.1f, 1f);
 
         private static GameObject _holder;          // ours, under the HUD: fills it, never catches clicks
         private static RectTransform _copyRt;
@@ -33,6 +36,8 @@ namespace EvolutionHelper
         private static bool _failed;
         private static bool _zoomRestored;
         private static Button _zoomIn, _zoomOut;
+        private static MainGamePage _hud;
+        private static float _saveAt; // settings changed from the companion: saved a moment later, not on every slider step
         private static string _waitingFor;          // why there's no minimap yet (logged once per reason)
 
         // Timing of the game's redraw, to keep an eye on its cost late in a run.
@@ -71,6 +76,59 @@ namespace EvolutionHelper
                 MelonLogger.Warning("Minimap failed, it's off for this session: " + ex);
                 try { Remove(); } catch { }
             }
+        }
+
+        /// <summary>
+        /// The companion's Minimap tab: all settings at once, applied right away (size, see-through, zoom) and saved a
+        /// moment later.
+        /// </summary>
+        public static void Apply(MinimapState m)
+        {
+            if (m == null) return;
+            Mod.ShowMinimap.Value = m.On;
+            Mod.MinimapWidth.Value = Mathf.Clamp(m.Width, 100f, 800f);
+            Mod.MinimapOpacity.Value = Mathf.Clamp(m.Opacity, 0.1f, 1f);
+            Mod.MinimapZoom.Value = Mathf.Clamp(m.Zoom, ZoomClosest, ZoomWidest);
+            _saveAt = Time.unscaledTime + 1f;
+            if (_holder == null) return;
+            var group = _holder.GetComponent<CanvasGroup>();
+            if (group != null) group.alpha = Opacity;
+            foreach (var b in new[] { _zoomIn, _zoomOut })
+            {
+                var g = b != null ? b.GetComponent<CanvasGroup>() : null;
+                if (g != null) g.alpha = Opacity;
+            }
+            if (_hud != null) Place(_hud);
+            if (_map != null && !_map.WasCollected && Math.Abs(_map._manualZoomFactor - Mod.MinimapZoom.Value) > 0.001f)
+            {
+                _map._manualZoomFactor = Mod.MinimapZoom.Value;
+                Refresh();
+            }
+        }
+
+        /// <summary>For the companion: the settings, the game's zoom limits, and whether a minimap is on screen.</summary>
+        public static MinimapState State()
+        {
+            float closest = ZoomClosest, widest = ZoomWidest;
+            if (_map != null && !_map.WasCollected && _map._manualZoomInCap > 0f && _map._manualZoomOutCap > _map._manualZoomInCap)
+            {
+                closest = _map._manualZoomInCap;
+                widest = _map._manualZoomOutCap;
+            }
+            float zoom = Mod.MinimapZoom.Value > 0.01f ? Mod.MinimapZoom.Value : 1f;
+            return new MinimapState
+            {
+                On = Mod.ShowMinimap.Value, Width = Mod.MinimapWidth.Value, Opacity = Opacity, Zoom = zoom,
+                ZoomMin = closest, ZoomMax = widest, Shown = _holder != null && _holder.activeSelf,
+            };
+        }
+
+        /// <summary>Every frame (also outside runs): save settings the companion changed, once it stops changing them.</summary>
+        public static void SaveIfChanged()
+        {
+            if (_saveAt <= 0f || Time.unscaledTime < _saveAt) return;
+            _saveAt = 0f;
+            MelonPreferences.Save();
         }
 
         /// <summary>The M key (or whatever MinimapKey is set to).</summary>
@@ -167,6 +225,7 @@ namespace EvolutionHelper
             _holder = holder;
             _map = map;
             _waitingFor = null;
+            _hud = hud;
             Place(hud);
             holder.transform.SetAsLastSibling();
             MelonLogger.Msg($"Minimap: made from the pause map ({w:0}x{h:0}, {stale} leftover icons and {stripped} pause-screen parts removed, " +
@@ -241,10 +300,20 @@ namespace EvolutionHelper
         private static void ZoomInClicked() => Zoom(true);
         private static void ZoomOutClicked() => Zoom(false);
 
+        /// <summary>
+        /// One zoom step from wherever the zoom is now (the game's own ZoomIn/ZoomOut keep their own count and jumped back
+        /// after the companion's slider set the zoom). Steps are proportional, like the slider, within the game's limits.
+        /// </summary>
         private static void Zoom(bool zoomIn)
         {
             if (_map == null || _map.WasCollected) return;
-            if (zoomIn) _map.ZoomIn(); else _map.ZoomOut();
+            const float Step = 1.25f;
+            float closest = _map._manualZoomInCap > 0f ? _map._manualZoomInCap : ZoomClosest;
+            float widest = _map._manualZoomOutCap > closest ? _map._manualZoomOutCap : ZoomWidest;
+            float now = _map._manualZoomFactor > 0.01f ? _map._manualZoomFactor : 1f;
+            float next = (float)Math.Round(zoomIn ? now / Step : now * Step, 2);
+            if (Math.Abs(next - 1f) < 0.06f) next = 1f; // land on the default on the way through
+            _map._manualZoomFactor = Mathf.Clamp(next, closest, widest);
             Mod.MinimapZoom.Value = _map._manualZoomFactor;
             MelonPreferences.Save();
             Refresh();

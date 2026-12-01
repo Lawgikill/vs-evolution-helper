@@ -19,6 +19,7 @@ namespace VSEvolutionHelper
             Live.Attach(app);
             Grimoire.Attach(app);
             UnlocksTab.Attach(app);
+            MinimapTab.Attach(app);
             Setup.Attach(app);
             app.Changed += RenderHeader;
             app.Session.Changed += _ => RenderHeader();

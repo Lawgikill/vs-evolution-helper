@@ -92,21 +92,9 @@ namespace VSEvolutionHelper.Views
         {
             var state = _app.Session.State;
             var command = state != null && state.QuickPaused ? CompanionCommands.Resume : CompanionCommands.Pause;
-            try
-            {
-                Paths.Ensure();
-                var target = Path.Combine(Paths.DataDir, CompanionCommands.FileName);
-                var temp = target + ".tmp";
-                File.WriteAllText(temp, CompanionCommands.Format(command, DateTime.UtcNow));
-                if (File.Exists(target)) File.Delete(target);
-                File.Move(temp, target); // whole, so the mod never reads half a line
-                PauseButton.IsEnabled = false; // until the game says it's done
-                Log.Info("Asked the game to " + command);
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Couldn't ask the game to " + command + ": " + ex.Message);
-            }
+            if (!CompanionCommandFile.Send(command)) return;
+            PauseButton.IsEnabled = false; // until the game says it's done
+            Log.Info("Asked the game to " + command);
         }
 
         // ---- Other screens where you pick something ----

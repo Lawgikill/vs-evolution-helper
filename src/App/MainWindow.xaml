@@ -42,6 +42,9 @@
             <TabItem Header="Unlocks">
                 <v:UnlocksView x:Name="UnlocksTab" />
             </TabItem>
+            <TabItem Header="Minimap">
+                <v:MinimapView x:Name="MinimapTab" />
+            </TabItem>
             <TabItem Header="Setup" x:Name="SetupTab">
                 <v:SetupView x:Name="Setup" />
             </TabItem>

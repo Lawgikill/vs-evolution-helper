@@ -23,9 +23,37 @@ namespace EvolutionHelper.Shared
         public const string FileName = "command.txt";
         public const string Pause = "pause";
         public const string Resume = "resume";
+        /// <summary>"minimap:on=1,width=300,opacity=0.9,zoom=1": every minimap setting at once (sliders send often, and the
+        /// file only keeps the latest command).</summary>
+        public const string Minimap = "minimap";
         public static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(5);
 
         public static string Format(string command, DateTime utc) => command + " " + utc.Ticks.ToString(CultureInfo.InvariantCulture);
+
+        public static string MinimapCommand(MinimapState m) =>
+            Minimap + ":on=" + (m.On ? "1" : "0") + ",width=" + F(m.Width) + ",opacity=" + F(m.Opacity) + ",zoom=" + F(m.Zoom);
+
+        /// <summary>The settings in a <see cref="MinimapCommand"/>; null if it isn't one.</summary>
+        public static MinimapState ParseMinimap(string command)
+        {
+            if (command == null || !command.StartsWith(Minimap + ":", StringComparison.Ordinal)) return null;
+            var m = new MinimapState { On = true, Width = 300f, Opacity = 0.9f, Zoom = 1f };
+            foreach (var pair in command.Substring(Minimap.Length + 1).Split(','))
+            {
+                var kv = pair.Split('=');
+                if (kv.Length != 2 || !float.TryParse(kv[1], NumberStyles.Float, CultureInfo.InvariantCulture, out var v)) continue;
+                switch (kv[0])
+                {
+                    case "on": m.On = v != 0f; break;
+                    case "width": m.Width = v; break;
+                    case "opacity": m.Opacity = v; break;
+                    case "zoom": m.Zoom = v; break;
+                }
+            }
+            return m;
+        }
+
+        private static string F(float v) => v.ToString("0.###", CultureInfo.InvariantCulture);
 
         public static bool TryParse(string text, out string command, out DateTime utc)
         {
@@ -147,6 +175,8 @@ namespace EvolutionHelper.Shared
         public List<string> Offered { get; set; } = new List<string>();
         /// <summary>The weapon or passive on the "Weapon Found!" screen, or null when it isn't open.</summary>
         public string Found { get; set; }
+        /// <summary>The minimap's settings (also outside runs, so the companion's Minimap tab can show them).</summary>
+        public MinimapState Minimap { get; set; }
         /// <summary>The run is held by the quick pause (P in the game, or the companion's Pause button).</summary>
         public bool QuickPaused { get; set; }
         /// <summary>A quick pause would work right now (in a run, and nothing else has paused the game).</summary>
@@ -159,6 +189,23 @@ namespace EvolutionHelper.Shared
         /// allowed for this stage and character), or null if unknown.
         /// </summary>
         public List<string> Pool { get; set; }
+    }
+
+    /// <summary>The in-game minimap's settings, kept by the mod (the M key and its +/- buttons change them too).</summary>
+    public sealed class MinimapState
+    {
+        public bool On { get; set; }
+        /// <summary>Width in the game's UI units (300 by default).</summary>
+        public float Width { get; set; }
+        /// <summary>0 to 1.</summary>
+        public float Opacity { get; set; }
+        /// <summary>The game's map zoom factor: bigger shows more of the map (1 = the game's default).</summary>
+        public float Zoom { get; set; }
+        /// <summary>The game's limits for <see cref="Zoom"/>: closest and widest.</summary>
+        public float ZoomMin { get; set; }
+        public float ZoomMax { get; set; }
+        /// <summary>A minimap is on screen right now (in a run, with the map).</summary>
+        public bool Shown { get; set; }
     }
 
     // ---- Unlocks ("achievements" in the game's data) ------------------------------------------------------------
