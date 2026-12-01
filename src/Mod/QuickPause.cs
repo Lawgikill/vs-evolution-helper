@@ -29,8 +29,7 @@ namespace EvolutionHelper
                 MelonLogger.Msg("Quick pause: resumed");
                 return;
             }
-            // CanPause is the game's own "not right now" (false for a while as a run starts).
-            if (gm.IsPaused || gm.IsInPauseGameState || gm.IsLevelUpPageOpen || !gm.CanPause || gm.IsOnlineMultiplayer)
+            if (!CanPauseNow(gm))
             {
                 MelonLogger.Msg($"Quick pause: not now (paused {gm.IsPaused}, pause menu {gm.IsInPauseGameState}, level-up {gm.IsLevelUpPageOpen}, " +
                                 $"can pause {gm.CanPause}, online {gm.IsOnlineMultiplayer})");
@@ -39,6 +38,19 @@ namespace EvolutionHelper
             gm.PauseGame();
             _paused = true;
             MelonLogger.Msg("Quick pause: paused");
+        }
+
+        /// <summary>
+        /// Whether a quick pause would work now: nothing else has paused the game, not online. CanPause is the game's
+        /// own "not right now" (false for a while as a run starts).
+        /// </summary>
+        public static bool CanPauseNow(GameManager gm) =>
+            gm != null && !gm.IsPaused && !gm.IsInPauseGameState && !gm.IsLevelUpPageOpen && gm.CanPause && !gm.IsOnlineMultiplayer;
+
+        /// <summary>The companion's Pause / Resume button.</summary>
+        public static void Set(bool pause)
+        {
+            if (pause != _paused) Toggle();
         }
 
         /// <summary>Every frame: forget our pause if the game carried on by itself (resumed from the pause menu, run ended).</summary>

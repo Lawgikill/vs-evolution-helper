@@ -12,7 +12,11 @@
             </Border>
 
             <StackPanel x:Name="RunPanel">
-                <TextBlock x:Name="CharacterText" Foreground="{StaticResource Muted}" Margin="0,10,0,0" />
+                <DockPanel Margin="0,10,0,0">
+                    <!-- Same as P in the game: pauses the run without the pause screen -->
+                    <Button x:Name="PauseButton" DockPanel.Dock="Right" Margin="0" Padding="12,4" Click="PauseButton_Click" />
+                    <TextBlock x:Name="CharacterText" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
+                </DockPanel>
 
                 <TextBlock Text="YOUR BUILD" Style="{StaticResource SectionHeader}" Margin="0,10,0,6" />
                 <TextBlock Text="Weapons" Foreground="{StaticResource Muted}" FontSize="11" />

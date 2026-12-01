@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -61,6 +62,11 @@ namespace VSEvolutionHelper.Views
 
             CharacterText.Text = string.IsNullOrEmpty(state.Character) ? "" : "Playing as " + state.Character;
             CharacterText.Visibility = string.IsNullOrEmpty(state.Character) ? Visibility.Collapsed : Visibility.Visible;
+            PauseButton.Content = state.QuickPaused ? "▶  Resume game" : "⏸  Pause game";
+            PauseButton.IsEnabled = state.QuickPaused || state.CanQuickPause;
+            PauseButton.ToolTip = state.QuickPaused ? "Carry on (same as P in the game)"
+                : state.CanQuickPause ? "Pause the run without the pause screen (same as P in the game)"
+                : "Not right now: the game is paused already (level-up, chest or the pause menu), or it's online co-op";
 
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
@@ -79,6 +85,28 @@ namespace VSEvolutionHelper.Views
             Passives.ItemsSource = passives;
             NoWeapons.Visibility = weapons.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             NoPassives.Visibility = passives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>Pause / resume through the mod (the pipe only carries the mod's messages: a command file, see CompanionCommands).</summary>
+        private void PauseButton_Click(object sender, RoutedEventArgs e)
+        {
+            var state = _app.Session.State;
+            var command = state != null && state.QuickPaused ? CompanionCommands.Resume : CompanionCommands.Pause;
+            try
+            {
+                Paths.Ensure();
+                var target = Path.Combine(Paths.DataDir, CompanionCommands.FileName);
+                var temp = target + ".tmp";
+                File.WriteAllText(temp, CompanionCommands.Format(command, DateTime.UtcNow));
+                if (File.Exists(target)) File.Delete(target);
+                File.Move(temp, target); // whole, so the mod never reads half a line
+                PauseButton.IsEnabled = false; // until the game says it's done
+                Log.Info("Asked the game to " + command);
+            }
+            catch (Exception ex)
+            {
+                Log.Warn("Couldn't ask the game to " + command + ": " + ex.Message);
+            }
         }
 
         // ---- Other screens where you pick something ----

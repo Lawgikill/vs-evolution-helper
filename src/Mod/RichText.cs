@@ -7,7 +7,7 @@ using EvolutionHelper.Shared;
 
 namespace EvolutionHelper
 {
-    /// <summary>Rich-text rendering (works in both IMGUI and TextMeshPro) of the shared evolution logic.</summary>
+    /// <summary>TextMeshPro rich text for the hints on the game's cards, from the shared evolution logic.</summary>
     internal static class RichText
     {
         public const string Gold = "#FFD24A";
@@ -15,37 +15,6 @@ namespace EvolutionHelper
         public const string Yellow = "#F2E35C";
         public const string Red = "#FF6B6B";
         public const string Grey = "#A8A8A8";
-
-        public static string Part(Part p)
-        {
-            switch (p.State)
-            {
-                case PartState.Done: return $"<color={Green}>{p.Name}</color>";
-                case PartState.NeedsLevels:
-                    var lv = p.Level > 0 && p.MaxLevel > 0 ? $" {p.Level}/{p.MaxLevel}" : " (max it)";
-                    return $"<color={Yellow}>{p.Name}{lv}</color>";
-                default: return $"<color={Red}>{p.Name}</color>";
-            }
-        }
-
-        public static List<string> OverlayLines(CatalogIndex idx, Dictionary<string, HeldItem> held, int maxRows, Availability availability = null)
-        {
-            var lines = new List<string>();
-            if (idx == null) { lines.Add($"<color={Grey}>Reading game data…</color>"); return lines; }
-
-            var rows = EvolutionLogic.InReach(idx, held, availability);
-            if (rows.Count == 0) { lines.Add($"<color={Grey}>No evolutions in reach yet.</color>"); return lines; }
-
-            foreach (var v in rows.Take(maxRows))
-            {
-                var head = v.Ready
-                    ? $"<color={Gold}><b>{v.Name}</b></color> <color={Gold}>READY</color>"
-                    : $"<b>{v.Name}</b>";
-                lines.Add($"{head} = {string.Join(" + ", v.Parts.Select(Part))}");
-            }
-            if (rows.Count > maxRows) lines.Add($"<color={Grey}>…and {rows.Count - maxRows} more</color>");
-            return lines;
-        }
 
         // Level-up cards have a light grey background with dark text, so they get darker shades than the overlay.
         public const string CardGold = "#7A4800";

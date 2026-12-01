@@ -16,7 +16,7 @@
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
   - **The Arma Dio / Candybox grid** gets the same treatment: each item shows what it evolves into (`= Bloody Tear`, gold when it completes the recipe), and priority picks light up gold. The companion's Live tab lists every option with its full formulas, best first (the grid points you there while the companion is open).
 - **A minimap** in the top-right corner while you play: a small copy of the pause screen's map, once you have the map (the Milky Way Map relic). Press **M** to show or hide it; its **+** and **−** buttons zoom.
-- **A quick pause**: press **P** (or the Pause key) to freeze the run where it is, without the pause screen; press it again to carry on.
+- **A quick pause**: press **P** (or the Pause key) to freeze the run where it is, without the pause screen; press it again to carry on. The companion's Live tab has a **Pause game** button that does the same.
 - **A companion window** you can keep next to the game (or on a second monitor):
   - **Live**: your current build, every evolution you can still make and what's missing, and the choices on screen with what each one is worth: level-ups, a "Weapon Found!" pickup, and the Arma Dio / Candybox grid.
   - **Grimoire**: every evolution and union you can make with what you've unlocked, searchable and filterable by DLC (tick **Show locked** to see the rest). Click an item to see everything it's part of.
@@ -58,7 +58,7 @@ From then on, start Vampire Survivors however you like (from Steam is fine). The
 | Path | What |
 |---|---|
 | `src/Shared` | Pipe protocol and evolution logic, compiled into both the mod and the app |
-| `src/Mod` | MelonLoader mod (net6.0): catalog from game data, level-up card hints, in-game overlay (F8), pipe client |
+| `src/Mod` | MelonLoader mod (net6.0): catalog from game data, level-up card and pick-screen hints, minimap (M), quick pause (P), pipe client, companion commands |
 | `src/App` | Companion + installer (WPF, .NET Framework 4.8, so the release is a single small exe) |
 | `tools/release.ps1` | Builds both, writes `dist/v<version>/` + `manifest.json`, publishes the GitHub release |
 

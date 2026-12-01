@@ -123,6 +123,7 @@ namespace VSEvolutionHelper
                 Character = "Antonio Belpaese",
                 Held = held,
                 LevelUpOpen = !pick && !found,
+                CanQuickPause = !pick && !found,
                 Offered = pick || found ? new List<string>() : new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
             };
             if (found) state.Found = "ARMADIO";

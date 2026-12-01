@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 // Shared between the mod (net6.0, inside the game) and the companion app (net48).
 // Keep to plain properties and List<T> so both System.Text.Json and JavaScriptSerializer handle it.
@@ -8,6 +10,34 @@ namespace EvolutionHelper.Shared
     {
         /// <summary>Local named pipe: the app is the server, the mod connects as a client.</summary>
         public const string Name = "VSEvolutionHelper.v1";
+    }
+
+    /// <summary>
+    /// Commands from the companion to the mod (the pipe only carries the mod's messages): a one-line file next to the
+    /// companion's settings, "command ticks" (ticks = when it was given, UTC). The mod carries it out within a quarter
+    /// second and deletes the file; a command older than a few seconds is ignored, so one left behind while the game
+    /// was closed can't act later.
+    /// </summary>
+    public static class CompanionCommands
+    {
+        public const string FileName = "command.txt";
+        public const string Pause = "pause";
+        public const string Resume = "resume";
+        public static readonly TimeSpan MaxAge = TimeSpan.FromSeconds(5);
+
+        public static string Format(string command, DateTime utc) => command + " " + utc.Ticks.ToString(CultureInfo.InvariantCulture);
+
+        public static bool TryParse(string text, out string command, out DateTime utc)
+        {
+            command = null;
+            utc = DateTime.MinValue;
+            var parts = (text ?? "").Trim().Split(' ');
+            if (parts.Length != 2 || !long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var ticks)) return false;
+            if (ticks < DateTime.MinValue.Ticks || ticks > DateTime.MaxValue.Ticks) return false;
+            command = parts[0];
+            utc = new DateTime(ticks, DateTimeKind.Utc);
+            return true;
+        }
     }
 
     public static class MessageTypes
@@ -117,6 +147,10 @@ namespace EvolutionHelper.Shared
         public List<string> Offered { get; set; } = new List<string>();
         /// <summary>The weapon or passive on the "Weapon Found!" screen, or null when it isn't open.</summary>
         public string Found { get; set; }
+        /// <summary>The run is held by the quick pause (P in the game, or the companion's Pause button).</summary>
+        public bool QuickPaused { get; set; }
+        /// <summary>A quick pause would work right now (in a run, and nothing else has paused the game).</summary>
+        public bool CanQuickPause { get; set; }
         /// <summary>What an open pick-any-one screen offers (Arma Dio: any passive; Candybox: any weapon), in the game's
         /// order, or null when none is open.</summary>
         public List<string> PickOffered { get; set; }

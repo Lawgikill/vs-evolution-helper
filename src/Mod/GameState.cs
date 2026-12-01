@@ -54,6 +54,8 @@ namespace EvolutionHelper
             if (player == null) return state;
 
             state.InRun = true;
+            state.QuickPaused = QuickPause.Paused;
+            state.CanQuickPause = QuickPause.Paused || QuickPause.CanPauseNow(gm);
             state.Held = Held(player);
             state.Character = CharacterName(player);
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
