@@ -53,7 +53,7 @@ namespace VSEvolutionHelper.UI
         }
 
         /// <summary>For right-click menus on item chips: the parameter is the item id.</summary>
-        public static readonly ICommand ToggleCommand = new RelayCommand(p => Toggle(p as string), p => p is string);
+        public static readonly ICommand ToggleCommand = new RelayCommand(p => Toggle(p as string));
     }
 
     /// <summary>A priority pick in the Live tab's list, or a search suggestion.</summary>
@@ -66,19 +66,19 @@ namespace VSEvolutionHelper.UI
         public string ToolTip { get; set; }
     }
 
+    /// <summary>
+    /// A command that can always run. On .NET Framework a menu item asks CanExecute once, when the menu is built and
+    /// its CommandParameter binding has no data yet, and doesn't ask again when the parameter arrives. So any check
+    /// on the parameter would leave the item disabled for good: check it in the action instead.
+    /// </summary>
     internal sealed class RelayCommand : ICommand
     {
         private readonly Action<object> _run;
-        private readonly Func<object, bool> _can;
 
-        public RelayCommand(Action<object> run, Func<object, bool> can = null)
-        {
-            _run = run;
-            _can = can;
-        }
+        public RelayCommand(Action<object> run) => _run = run;
 
         public event EventHandler CanExecuteChanged { add { } remove { } }
-        public bool CanExecute(object parameter) => _can == null || _can(parameter);
+        public bool CanExecute(object parameter) => true;
         public void Execute(object parameter) => _run(parameter);
     }
 }
