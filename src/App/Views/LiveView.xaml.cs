@@ -65,6 +65,8 @@ namespace VSEvolutionHelper.Views
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
             Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability)).ToList() : null;
+            RenderFound(idx, state.Found, held, availability);
+            RenderPick(idx, state, held, availability);
 
             var reach = EvolutionLogic.InReach(idx, held, availability);
             InReach.ItemsSource = reach.Select(v => Vm.Recipe(v, live: true, showMeta: false)).ToList();
@@ -77,6 +79,63 @@ namespace VSEvolutionHelper.Views
             Passives.ItemsSource = passives;
             NoWeapons.Visibility = weapons.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             NoPassives.Visibility = passives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        // ---- Other screens where you pick something ----
+
+        /// <summary>"Weapon Found!": the item like a level-up choice. One that's in no recipe (Arma Dio, say) shows what it does.</summary>
+        private void RenderFound(CatalogIndex idx, string found, Dictionary<string, HeldItem> held, Availability availability)
+        {
+            FoundPanel.Visibility = found != null ? Visibility.Visible : Visibility.Collapsed;
+            if (found == null) { FoundChoice.ItemsSource = null; return; }
+            var vm = Vm.Option(idx, found, held, availability);
+            var description = idx.Item(found)?.Description;
+            if (vm.Hints.Count == 0 && vm.PriorityText == null && !string.IsNullOrWhiteSpace(description)) vm.Empty = description;
+            FoundChoice.ItemsSource = new[] { vm };
+        }
+
+        /// <summary>
+        /// The pick-any-one grid (Arma Dio, Candybox): a card for every option that does something for your evolutions,
+        /// best first (priority picks, then what completes a recipe, then what moves one forward, then the game's
+        /// order); the rest in one line.
+        /// </summary>
+        private void RenderPick(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability)
+        {
+            var offered = state.PickOffered;
+            bool picking = offered != null && offered.Count > 0;
+            PickPanel.Visibility = picking ? Visibility.Visible : Visibility.Collapsed;
+            if (!picking) { PickChoices.ItemsSource = null; return; }
+
+            // Named by what it offers: Arma Dio's grid is all passives, Candybox's all weapons.
+            var what = offered.All(idx.IsPassive) ? "PICK ANY PASSIVE" : offered.All(id => !idx.IsPassive(id)) ? "PICK ANY WEAPON" : "PICK ONE";
+            PickHeader.Text = $"{what} ({offered.Count} options)";
+            var priorities = new HashSet<string>(PriorityStore.Ids);
+            var ranked = offered.Distinct()
+                .Select((id, order) => new { Id = id, Order = order, Score = PickScore(idx, id, held, availability, priorities) })
+                .ToList();
+            PickChoices.ItemsSource = ranked.Where(r => r.Score > 0)
+                .OrderByDescending(r => r.Score).ThenBy(r => r.Order)
+                .Select(r =>
+                {
+                    var vm = Vm.Option(idx, r.Id, held, availability);
+                    vm.CardWidth = Vm.OptionCardWidth; // in columns, like the Grimoire
+                    vm.CardMargin = new Thickness(0, 0, 8, 8);
+                    return vm;
+                })
+                .ToList();
+            var rest = ranked.Where(r => r.Score == 0).Select(r => idx.NameOf(r.Id)).ToList();
+            PickRest.Text = rest.Count == 0 ? "" : "In no evolution you can still make: " + string.Join(", ", rest);
+            PickRest.Visibility = rest.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private static int PickScore(CatalogIndex idx, string id, Dictionary<string, HeldItem> held, Availability availability, HashSet<string> priorities)
+        {
+            int score = 0;
+            if (PriorityLogic.Reason(idx, priorities, id, held) != null) score += 1000;
+            var hints = EvolutionLogic.HintsFor(idx, id, held, availability);
+            if (hints.Count > 0) score += 10 + Math.Min(hints.Count, 9);
+            if (hints.Any(h => h.Completes || h.Ready)) score += 100;
+            return score;
         }
 
         // ---- Priority picks ----

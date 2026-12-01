@@ -48,6 +48,7 @@ namespace EvolutionHelper
                 if (Take("EvolutionHelper.unlocks", out _)) DumpUnlocks();
                 if (Take("EvolutionHelper.map", out _)) DumpMap();
                 if (Take("EvolutionHelper.minimap", out var what)) Minimap.DevCommand(what);
+                if (Take("EvolutionHelper.pause", out _)) QuickPause.Toggle();
             }
             catch (Exception ex) { MelonLogger.Warning("[dev] " + ex.Message); }
         }

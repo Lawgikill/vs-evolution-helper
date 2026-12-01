@@ -285,23 +285,7 @@ namespace EvolutionHelper
             _copyRt.anchoredPosition = new Vector2(-(area.xMax - right) - Margin, -(area.yMax - top));
         }
 
-        private static readonly Il2CppStructArray<Vector3> Corners = new Il2CppStructArray<Vector3>(4);
-
-        /// <summary>An item's rectangle in the holder's coordinates.</summary>
-        private static Rect Bounds(RectTransform holder, Transform item)
-        {
-            var rt = item.TryCast<RectTransform>();
-            if (rt == null) return Rect.zero;
-            rt.GetWorldCorners(Corners);
-            float minX = float.MaxValue, minY = float.MaxValue, maxX = float.MinValue, maxY = float.MinValue;
-            for (int i = 0; i < 4; i++)
-            {
-                var p = holder.InverseTransformPoint(Corners[i]);
-                minX = Math.Min(minX, p.x); maxX = Math.Max(maxX, p.x);
-                minY = Math.Min(minY, p.y); maxY = Math.Max(maxY, p.y);
-            }
-            return Rect.MinMaxRect(minX, minY, maxX, maxY);
-        }
+        private static Rect Bounds(RectTransform holder, Transform item) => UiGeometry.Bounds(holder, item);
 
         private static bool InTopRight(Rect area, Rect r) => r.xMax > area.center.x && r.yMax > area.yMax - area.height * 0.25f;
 

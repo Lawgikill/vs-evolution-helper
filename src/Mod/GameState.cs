@@ -58,6 +58,7 @@ namespace EvolutionHelper
             state.Character = CharacterName(player);
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
             if (state.LevelUpOpen) state.Offered = CardAnnotator.OfferedIds();
+            try { Screens.Fill(state); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the pick screens failed: " + ex.Message); }
             state.Pool = Unlocks.Pool();
             return state;
         }

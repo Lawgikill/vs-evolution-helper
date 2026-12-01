@@ -27,7 +27,8 @@ namespace EvolutionHelper
         internal static MelonPreferences_Entry<KeyCode> MinimapKey;
         internal static MelonPreferences_Entry<float> MinimapWidth;
         internal static MelonPreferences_Entry<float> MinimapZoom;
-        private bool _minimapKeyDown; // IMGUI repeats KeyDown while a key is held: one toggle per press
+        internal static MelonPreferences_Entry<KeyCode> PauseKey;
+        private bool _minimapKeyDown, _pauseKeyDown; // IMGUI repeats KeyDown while a key is held: one toggle per press
 
         private const float StateSeconds = 0.25f;
         private const float OverlaySeconds = 0.5f;
@@ -62,6 +63,7 @@ namespace EvolutionHelper
             MinimapKey = cat.CreateEntry("MinimapKey", KeyCode.M, "Key that shows/hides the minimap");
             MinimapWidth = cat.CreateEntry("MinimapWidth", 300f, "Minimap width, in the game's UI units");
             MinimapZoom = cat.CreateEntry("MinimapZoom", 0f, "Minimap zoom (set with its + and - buttons; 0 = the game's default)");
+            PauseKey = cat.CreateEntry("PauseKey", KeyCode.P, "Key that pauses the run without the pause screen (the Pause key works too)");
 
             Patches.Apply(HarmonyInstance);
             Bridge.Start(BuildInfo.Version);
@@ -88,6 +90,7 @@ namespace EvolutionHelper
                 }
                 UnlockGuideBuilder.Tick(_inRun);
                 Minimap.Tick(_inRun);
+                QuickPause.Tick();
 
                 float now = Time.unscaledTime;
                 if (now >= _nextState)
@@ -121,6 +124,7 @@ namespace EvolutionHelper
             CardAnnotator.LateUpdate();
             SelectionAnnotator.LateUpdate();
             try { CardHighlight.Pulse(); } catch (Exception ex) { CardAnnotator.LogOnce("Card highlight failed: " + ex.Message); }
+            try { Screens.UpdateNote(); } catch (Exception ex) { CardAnnotator.LogOnce("Companion note failed: " + ex.Message); }
         }
 
         private bool CompanionHidesOverlay => HideOverlayWithCompanion.Value && Bridge.Connected;
@@ -158,6 +162,12 @@ namespace EvolutionHelper
                     if (e.type == EventType.KeyDown && !_minimapKeyDown) { _minimapKeyDown = true; if (_inRun) Minimap.Toggle(); }
                     else if (e.type == EventType.KeyUp) _minimapKeyDown = false;
                 }
+                if (e != null && e.keyCode != KeyCode.None && (e.keyCode == PauseKey.Value || e.keyCode == KeyCode.Pause))
+                {
+                    if (e.type == EventType.KeyDown && !_pauseKeyDown) { _pauseKeyDown = true; if (_inRun) QuickPause.Toggle(); }
+                    else if (e.type == EventType.KeyUp) _pauseKeyDown = false;
+                }
+                if (e != null && e.type == EventType.Repaint) QuickPause.Draw();
 
                 if (!OverlayVisible || string.IsNullOrEmpty(_overlayText)) return;
 

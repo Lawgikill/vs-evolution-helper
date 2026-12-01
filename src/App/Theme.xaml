@@ -533,7 +533,9 @@
     </DataTemplate>
 
     <DataTemplate x:Key="OptionTemplate">
-        <Border Style="{StaticResource Card}" BorderBrush="{Binding BorderBrush}" BorderThickness="{Binding BorderThickness}" Background="{Binding Background}">
+        <!-- Full width for level-up choices; fixed width in columns for the pick-any-one list (OptionVM.CardWidth) -->
+        <Border Style="{StaticResource Card}" BorderBrush="{Binding BorderBrush}" BorderThickness="{Binding BorderThickness}" Background="{Binding Background}"
+                Width="{Binding CardWidth}" Margin="{Binding CardMargin}" VerticalAlignment="Top">
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
@@ -551,7 +553,7 @@
                         <DataTemplate>
                             <DockPanel Margin="0,4,0,0">
                                 <TextBlock DockPanel.Dock="Left" Text="{Binding Lead}" Foreground="{Binding LeadBrush}" FontWeight="SemiBold"
-                                           Width="78" Margin="0,3,4,0" VerticalAlignment="Top" />
+                                           Width="60" Margin="0,3,4,0" VerticalAlignment="Top" />
                                 <ItemsControl ItemsSource="{Binding Chips}" ItemTemplate="{StaticResource ChipTemplate}"
                                               ItemsPanel="{StaticResource WrapPanelTemplate}" />
                             </DockPanel>

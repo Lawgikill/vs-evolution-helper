@@ -61,7 +61,7 @@ namespace VSEvolutionHelper
             MainWindow = window;
             window.Show();
 
-            if (args.Demo) Dev.InjectDemo(session);
+            if (args.Demo) Dev.InjectDemo(session, args.DemoPick, args.DemoFound);
             else if (args.SnapshotDir == null)
             {
                 _pipe = new PipeServer(session);

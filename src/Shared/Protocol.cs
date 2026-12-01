@@ -115,6 +115,11 @@ namespace EvolutionHelper.Shared
         public bool LevelUpOpen { get; set; }
         /// <summary>Weapon/passive ids currently offered on the level-up screen, in card order.</summary>
         public List<string> Offered { get; set; } = new List<string>();
+        /// <summary>The weapon or passive on the "Weapon Found!" screen, or null when it isn't open.</summary>
+        public string Found { get; set; }
+        /// <summary>What an open pick-any-one screen offers (Arma Dio: any passive; Candybox: any weapon), in the game's
+        /// order, or null when none is open.</summary>
+        public List<string> PickOffered { get; set; }
         /// <summary>
         /// Items that can be offered this run (the game's weighted level-up store: unlocked, not banished or sealed,
         /// allowed for this stage and character), or null if unknown.

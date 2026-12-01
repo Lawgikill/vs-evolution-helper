@@ -125,6 +125,9 @@ namespace VSEvolutionHelper.UI
         public List<HintRowVM> Hints { get; set; } = new List<HintRowVM>();
         public string Empty { get; set; }
         public Visibility EmptyVisibility => Empty == null ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>NaN = the full width (level-up choices); <see cref="Vm.OptionCardWidth"/> in columns.</summary>
+        public double CardWidth { get; set; } = double.NaN;
+        public Thickness CardMargin { get; set; } = new Thickness(0, 0, 0, 6);
     }
 
     internal static class Vm
@@ -170,6 +173,8 @@ namespace VSEvolutionHelper.UI
 
         public const double ChipWidth = 150;
         public const double FormulaCardWidth = 570;
+        /// <summary>A choice card in columns: room for a three-item formula after the "Toward" / "Max" label.</summary>
+        public const double OptionCardWidth = 610;
 
         /// <summary>A recipe as a formula: ingredients + ... = result, all as same-width chips.</summary>
         public static RecipeRowVM Recipe(RecipeView v, bool live, bool showMeta, bool clickable = false)

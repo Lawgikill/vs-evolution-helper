@@ -19,6 +19,8 @@ namespace VSEvolutionHelper
         public string GameDir;      // --game <dir>
         public bool Updated;        // --updated: started by a self-update
         public bool Demo;           // --demo: show a made-up run
+        public bool DemoPick;       // --demo-pick: ... on the Arma Dio pick-any-passive screen
+        public bool DemoFound;      // --demo-found: ... on the "Weapon Found!" screen (Arma Dio)
         public string SnapshotDir;  // --snapshot <dir>: save each tab as PNG, then exit
         public bool PortableDotnet; // --portable-dotnet: with --cli install, install the private .NET runtime even if .NET 6 is on the system
         public int? CheckEverySeconds; // --check-every <seconds>: update-check interval (testing; default 2 hours)
@@ -36,6 +38,8 @@ namespace VSEvolutionHelper
                     case "--game": c.GameDir = Next(); break;
                     case "--updated": c.Updated = true; break;
                     case "--demo": c.Demo = true; break;
+                    case "--demo-pick": c.Demo = c.DemoPick = true; break;
+                    case "--demo-found": c.Demo = c.DemoFound = true; break;
                     case "--snapshot": c.SnapshotDir = Next(); break;
                     case "--portable-dotnet": c.PortableDotnet = true; break;
                     case "--check-every": if (int.TryParse(Next(), out var secs) && secs > 0) c.CheckEverySeconds = secs; break;
@@ -93,7 +97,7 @@ namespace VSEvolutionHelper
         }
 
         /// <summary>A plausible mid-run state built from the cached catalog, to preview the Live tab.</summary>
-        public static void InjectDemo(Session session)
+        public static void InjectDemo(Session session, bool pick = false, bool found = false)
         {
             var idx = session.Index;
             if (idx == null) { Log.Warn("--demo needs a cached catalog (run the game with the mod once)."); return; }
@@ -113,14 +117,22 @@ namespace VSEvolutionHelper
                 Held("Empty Tome", 1), Held("Hollow Heart", 2), Held("Clover", 1),
             }.Where(h => h != null).ToList();
 
-            session.InjectDemo(new LiveState
+            var state = new LiveState
             {
                 InRun = true,
                 Character = "Antonio Belpaese",
                 Held = held,
-                LevelUpOpen = true,
-                Offered = new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
-            });
+                LevelUpOpen = !pick && !found,
+                Offered = pick || found ? new List<string>() : new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
+            };
+            if (found) state.Found = "ARMADIO";
+            if (pick)
+            {
+                // Like the game's Arma Dio grid: every passive you don't hold.
+                state.PickOffered = idx.Catalog.Items.Where(i => i.Passive && !i.Evolved && !i.Hidden && held.All(h => h.Id != i.Id))
+                    .Select(i => i.Id).Take(24).ToList();
+            }
+            session.InjectDemo(state);
         }
 
         public static async Task SnapshotAsync(MainWindow window, string dir)

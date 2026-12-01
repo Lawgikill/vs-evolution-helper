@@ -27,6 +27,21 @@
                     <ItemsControl x:Name="Choices" ItemTemplate="{StaticResource OptionTemplate}" />
                 </StackPanel>
 
+                <!-- The "Weapon Found!" screen -->
+                <StackPanel x:Name="FoundPanel">
+                    <TextBlock Text="WEAPON FOUND" Style="{StaticResource SectionHeader}" />
+                    <ItemsControl x:Name="FoundChoice" ItemTemplate="{StaticResource OptionTemplate}" />
+                </StackPanel>
+
+                <!-- The pick-any-one grid (Arma Dio, Candybox): every option, best first -->
+                <StackPanel x:Name="PickPanel">
+                    <TextBlock x:Name="PickHeader" Style="{StaticResource SectionHeader}" Margin="0,16,0,2" />
+                    <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                               Text="Best first: priority picks, then what completes a recipe, then what moves one forward." />
+                    <ItemsControl x:Name="PickChoices" ItemTemplate="{StaticResource OptionTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
+                    <TextBlock x:Name="PickRest" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0" />
+                </StackPanel>
+
                 <TextBlock Text="EVOLUTIONS IN REACH" Style="{StaticResource SectionHeader}" />
                 <TextBlock x:Name="NoneInReach" Foreground="{StaticResource Muted}" TextWrapping="Wrap"
                            Text="Nothing yet. Pick up a weapon or passive that's part of an evolution and it shows up here." />
