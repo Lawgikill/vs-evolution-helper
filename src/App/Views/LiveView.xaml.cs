@@ -141,6 +141,12 @@ namespace VSEvolutionHelper.Views
             }
         }
 
+        // While the suggestions are open they hold the mouse, so a click on the box's ✕ would only close them.
+        private void PriorityBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            if (PriorityPopup.IsOpen && TextBoxClear.ClearIfOver(PriorityAdd, e)) e.Handled = true;
+        }
+
         private void PriorityMatch_Click(object sender, RoutedEventArgs e)
         {
             if ((e.OriginalSource as Button)?.Tag is string id) AddPriority(id);

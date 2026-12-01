@@ -39,7 +39,7 @@
                 <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
                            Text="Items you always want: their level-up cards light up gold in the game whenever they show up. For an evolution, its ingredients light up until you've made it. You can also right-click any item in this app." />
                 <ItemsControl x:Name="PriorityList" ItemTemplate="{StaticResource PriorityChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
-                <Grid Width="330" HorizontalAlignment="Left" Margin="0,4,0,0">
+                <Grid Width="330" HorizontalAlignment="Left" Margin="0,4,0,0" PreviewMouseLeftButtonDown="PriorityBox_PreviewMouseLeftButtonDown">
                     <TextBox x:Name="PriorityAdd" TextChanged="PriorityAdd_TextChanged" PreviewKeyDown="PriorityAdd_PreviewKeyDown" />
                     <TextBlock x:Name="PriorityAddHint" Text="Add a priority pick: type an item or evolution…" Foreground="{StaticResource Muted}"
                                Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
