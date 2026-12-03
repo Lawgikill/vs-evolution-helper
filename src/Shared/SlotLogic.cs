@@ -148,9 +148,9 @@ namespace EvolutionHelper.Shared
         /// <summary>
         /// Whether taking <paramref name="offered"/> as a new item would leave too few slots of its kind for what's still
         /// needed. First the priority picks: anything that isn't for one of them is warned about when they need every
-        /// free slot. Then your build: when the priority picks and what the weapons and passives you hold need to evolve
-        /// take every free slot, anything that doesn't evolve something you have (or something lying on the stage) is
-        /// warned about. Null if not: it's held already, it's wanted itself, there's room to spare, or the limits aren't
+        /// free slot. Then your build: when the priority picks and what the weapons and passives you hold, or that lie on
+        /// the stage, need to evolve take every free slot, anything that doesn't evolve something you have (or something
+        /// lying on the stage) is warned about. Null if not: it's held already, it's wanted itself, there's room to spare, or the limits aren't
         /// known. Picks that are out of reach already don't count (nothing would change for them).
         /// </summary>
         public static SlotWarning Warning(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, ICollection<string> onStage,
@@ -171,7 +171,8 @@ namespace EvolutionHelper.Shared
         /// <summary>
         /// Whether what's still needed takes every free slot of a kind, so that anything else new of that kind would leave
         /// something out. Needed: what the priority picks still need, and with <paramref name="build"/> also what the
-        /// weapons and passives you hold need to evolve (for each, the evolution that needs the fewest new items). Null
+        /// weapons and passives you hold, and those lying on the stage (free to pick up), need to evolve (for each, the
+        /// evolution that needs the fewest new items). Null
         /// if there's room to spare (or no free slot, or the limits aren't known).
         /// </summary>
         public static SlotWarning Squeeze(CatalogIndex idx, IDictionary<string, HeldItem> held, ICollection<string> onStage,
@@ -186,40 +187,53 @@ namespace EvolutionHelper.Shared
             if (priorities != null)
                 foreach (var root in priorities)
                     Add(warning, idx, root, Needs(idx, root, held, onStage, availability), free);
-            if (build && held != null)
+            if (build)
             {
-                // Each weapon or passive you hold that can still evolve: its cheapest evolution. Of equally cheap ones,
-                // the one whose partner is counted already (Crown with the Pentagram Gorgeous Moon needs), then one
-                // with base-game partners (Clover with Cross, not with a DLC weapon).
-                var completed = EvolutionLogic.CompletedResults(idx, held);
-                foreach (var id in held.Keys)
-                {
-                    string bestResult = null;
-                    List<string> best = null;
-                    int bestFresh = 0, bestDlc = 0;
-                    foreach (var recipe in idx.RecipesUsing(id))
-                    {
-                        if (completed.Contains(recipe.Result) || held.ContainsKey(recipe.Result)) continue;
-                        var needs = Needs(idx, recipe.Result, held, onStage, availability);
-                        if (needs == null) continue;
-                        int fresh = 0, dlc = 0;
-                        foreach (var n in needs)
-                        {
-                            if (idx.IsPassive(n) == passive && !warning.Items.Contains(n)) fresh++;
-                            var item = idx.Item(n);
-                            if (item != null && item.Group != null && item.Group != "BASE") dlc++;
-                        }
-                        bool better = best == null
-                            || needs.Count < best.Count
-                            || (needs.Count == best.Count && (fresh < bestFresh || (fresh == bestFresh && dlc < bestDlc)));
-                        if (!better) continue;
-                        best = needs; bestResult = recipe.Result; bestFresh = fresh; bestDlc = dlc;
-                    }
-                    if (best != null) Add(warning, idx, bestResult, best, free);
-                }
+                // Each weapon or passive you hold that can still evolve, then each one lying on the stage (free to pick
+                // up, so its evolutions are in reach too): its cheapest evolution.
+                var have = held ?? new Dictionary<string, HeldItem>();
+                var completed = EvolutionLogic.CompletedResults(idx, have);
+                foreach (var id in have.Keys)
+                    AddCheapest(warning, idx, id, have, completed, onStage, availability, free);
+                if (onStage != null)
+                    foreach (var id in onStage)
+                        if (!have.ContainsKey(id) && !idx.IsResult(id))
+                            AddCheapest(warning, idx, id, have, completed, onStage, availability, free);
             }
             // After taking it, free - 1 slots: enough for everything still needed?
             return warning.Items.Count > 0 && warning.Items.Count >= free ? warning : null;
+        }
+
+        /// <summary>
+        /// Counts what the cheapest evolution <paramref name="id"/> is in still needs. Of equally cheap ones, the one whose
+        /// partner is counted already (Crown with the Pentagram Gorgeous Moon needs), then one with base-game partners
+        /// (Clover with Cross, not with a DLC weapon).
+        /// </summary>
+        private static void AddCheapest(SlotWarning warning, CatalogIndex idx, string id, IDictionary<string, HeldItem> held,
+                                        HashSet<string> completed, ICollection<string> onStage, Availability availability, int free)
+        {
+            string bestResult = null;
+            List<string> best = null;
+            int bestFresh = 0, bestDlc = 0;
+            foreach (var recipe in idx.RecipesUsing(id))
+            {
+                if (completed.Contains(recipe.Result) || held.ContainsKey(recipe.Result)) continue;
+                var needs = Needs(idx, recipe.Result, held, onStage, availability);
+                if (needs == null) continue;
+                int fresh = 0, dlc = 0;
+                foreach (var n in needs)
+                {
+                    if (idx.IsPassive(n) == warning.Passive && !warning.Items.Contains(n)) fresh++;
+                    var item = idx.Item(n);
+                    if (item != null && item.Group != null && item.Group != "BASE") dlc++;
+                }
+                bool better = best == null
+                    || needs.Count < best.Count
+                    || (needs.Count == best.Count && (fresh < bestFresh || (fresh == bestFresh && dlc < bestDlc)));
+                if (!better) continue;
+                best = needs; bestResult = recipe.Result; bestFresh = fresh; bestDlc = dlc;
+            }
+            if (best != null) Add(warning, idx, bestResult, best, free);
         }
 
         /// <summary>Counts what <paramref name="root"/> needs of the warning's kind (unless that's more than is free:

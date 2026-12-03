@@ -39,7 +39,7 @@ namespace VSEvolutionHelper.UI
         }
 
         /// <summary>Taking <paramref name="offered"/> would leave too few slots for what the priority picks, or the
-        /// weapons and passives you hold, still need (see <see cref="SlotLogic.Warning"/>).</summary>
+        /// weapons and passives you hold or that lie on the stage, still need (see <see cref="SlotLogic.Warning"/>).</summary>
         public static SlotWarning Warning(string offered) =>
             _idx == null ? null : SlotLogic.Warning(_idx, offered, _held, StageItems.Ids, Priorities, Limits, _availability);
 

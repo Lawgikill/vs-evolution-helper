@@ -91,7 +91,7 @@ namespace VSEvolutionHelper.Views
             RenderPick(idx, state, held, availability, onStage);
             RenderFloor(idx, state, held, availability);
 
-            var reach = EvolutionLogic.InReach(idx, held, availability);
+            var reach = EvolutionLogic.InReach(idx, held, availability, StageItems.Ids);
             InReach.ItemsSource = reach.Select(v => Vm.Recipe(v, live: true, showMeta: false)).ToList();
             NoneInReach.Visibility = reach.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 

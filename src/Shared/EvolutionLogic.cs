@@ -75,6 +75,15 @@ namespace EvolutionHelper.Shared
             return new Availability(idx, direct);
         }
 
+        /// <summary>The same, plus <paramref name="ids"/>: items you can get another way (lying on the stage, say).</summary>
+        public Availability With(CatalogIndex idx, ICollection<string> ids)
+        {
+            if (idx == null || ids == null || ids.Count == 0 || _direct == null) return this;
+            var direct = new HashSet<string>(_direct);
+            direct.UnionWith(ids);
+            return new Availability(idx, direct);
+        }
+
         public bool CanGet(string id)
         {
             if (_direct == null || id == null || _direct.Contains(id)) return true;
@@ -255,14 +264,18 @@ namespace EvolutionHelper.Shared
         }
 
         /// <summary>
-        /// Evolutions you can work toward: you hold at least one ingredient, haven't made it yet, and can still get the
-        /// rest. Closest first.
+        /// Evolutions you can work toward: you hold at least one ingredient, or one is lying on the stage
+        /// (<paramref name="onStage"/>, free to pick up), you haven't made it yet, and you can still get the rest. Those
+        /// with an ingredient you hold first, then those with only stage items; each closest first.
         /// </summary>
-        public static List<RecipeView> InReach(CatalogIndex idx, IDictionary<string, HeldItem> held, Availability availability = null)
+        public static List<RecipeView> InReach(CatalogIndex idx, IDictionary<string, HeldItem> held, Availability availability = null,
+                                               ICollection<string> onStage = null)
         {
+            availability = (availability ?? Availability.Everything).With(idx, onStage);
             return EvaluateAll(idx, held, availability)
-                .Where(v => !v.Completed && v.Owned > 0 && !v.Locked)
-                .OrderBy(v => v.Missing)
+                .Where(v => !v.Completed && !v.Locked && (v.Owned > 0 || v.Parts.Any(p => onStage != null && onStage.Contains(p.Id))))
+                .OrderBy(v => v.Owned > 0 ? 0 : 1)
+                .ThenBy(v => v.Missing)
                 .ThenBy(v => v.Leveling)
                 .ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
