@@ -22,6 +22,9 @@ namespace EvolutionHelper
         public const string CardYellow = "#7A5F00";
         public const string CardRed = "#A01818";
         public const string CardGrey = "#33333C";
+        /// <summary>Missing, but lying on the stage: pick it up there.</summary>
+        public const string CardBlue = "#0B4A9E";
+        public const string Blue = "#6CC4FF";
 
         /// <summary>One item in a card formula: icon, name, a suffix that must stay visible ("5/8", "\u00B7 max") and a colour.</summary>
         internal sealed class CardCell
@@ -53,15 +56,16 @@ namespace EvolutionHelper
         /// The choice is plain (yellow with its level if held), other ingredients green / yellow / red, the result
         /// gold when this pick gives you every ingredient.
         /// </summary>
-        public static List<CardHint> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null)
+        public static List<CardHint> CardLines(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null,
+                                               ICollection<string> onStage = null)
         {
             var hints = new List<CardHint>();
             if (idx == null) return hints;
             foreach (var h in EvolutionLogic.HintsFor(idx, offered, held, availability))
             {
                 var hint = new CardHint();
-                hint.Cells.Add(CardItem(h.Offered, isChoice: true));
-                hint.Cells.AddRange(h.Others.Select(p => CardItem(p, isChoice: false)));
+                hint.Cells.Add(CardItem(h.Offered, isChoice: true, onStage));
+                foreach (var p in h.Others) hint.Cells.Add(CardItem(p, isChoice: false, onStage));
                 hint.Cells.Add(new CardCell
                 {
                     Icon = Icon(h.View.Recipe.Result), Name = h.View.Name, Color = h.Completes ? CardGold : null,
@@ -133,7 +137,7 @@ namespace EvolutionHelper
         {
             var text = c.Icon + c.Name + c.Suffix;
             string color = c.Color == CardGreen ? Green : c.Color == CardYellow ? Yellow : c.Color == CardRed ? Red
-                         : c.Color == CardGold ? Gold : null;
+                         : c.Color == CardGold ? Gold : c.Color == CardBlue ? Blue : null;
             return color == null ? text : $"<color={color}>{text}</color>";
         }
 
@@ -147,7 +151,7 @@ namespace EvolutionHelper
 
         /// <summary>One ingredient like the companion's boxes: the choice itself plain (or with its level if held),
         /// others green (have) / yellow with level (needs levels) / red with "max" if it must be maxed (missing).</summary>
-        private static CardCell CardItem(Part p, bool isChoice)
+        private static CardCell CardItem(Part p, bool isChoice, ICollection<string> onStage)
         {
             var cell = new CardCell { Icon = Icon(p.Id), Name = p.Name };
             switch (p.State)
@@ -161,7 +165,8 @@ namespace EvolutionHelper
                     break;
                 default:
                     if (isChoice) break;
-                    cell.Color = CardRed;
+                    // Missing, but lying on the stage: blue, you can pick it up there.
+                    cell.Color = onStage != null && onStage.Contains(p.Id) ? CardBlue : CardRed;
                     if (p.NeedsMax) cell.Suffix = " \u00B7 max";
                     break;
             }

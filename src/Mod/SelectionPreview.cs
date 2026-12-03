@@ -133,7 +133,7 @@ namespace EvolutionHelper
                 if (!item.Passive || item.Evolved || item.Hidden || held.ContainsKey(item.Id)) continue;
                 int score = 0;
                 if (PriorityLogic.Reason(idx, PriorityPicks.Ids, item.Id, held) != null) score += 100;
-                var hints = RichText.CardLines(idx, item.Id, held, availability);
+                var hints = RichText.CardLines(idx, item.Id, held, availability, FloorItems.CurrentIds);
                 if (hints.Count > 0)
                 {
                     score += 10 + hints.Count;

@@ -16,6 +16,8 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush Green = Make(0x6B, 0xE3, 0x6B);
         public static readonly Brush Yellow = Make(0xF2, 0xE3, 0x5C);
         public static readonly Brush Red = Make(0xFF, 0x6B, 0x6B);
+        /// <summary>Missing, but lying on the stage: pick it up there.</summary>
+        public static readonly Brush Blue = Make(0x6C, 0xC4, 0xFF);
         public static readonly Brush ChipBackground = Make(0x29, 0x29, 0x34);
         public static readonly Brush Panel = Make(0x1F, 0x1F, 0x28);
         /// <summary>Card background for a priority pick: the panel with a gold wash.</summary>
@@ -140,6 +142,15 @@ namespace VSEvolutionHelper.UI
         {
             var chip = new ChipVM { ItemId = p.Id, Cursor = clickable ? Cursors.Hand : null, Icon = IconStore.For(p.Id) };
             string max = p.NeedsMax ? " · max" : "";
+            // Missing but lying on the stage (whatever the level-up pool would offer): blue, pick it up there.
+            var onStage = live && p.State == PartState.Missing ? StageItems.Get(p.Id) : null;
+            if (onStage != null)
+            {
+                chip.Text = p.Name + max;
+                chip.Brush = Palette.Blue;
+                chip.ToolTip = $"Lying on this stage ({Where(onStage)}): pick it up there" + (p.NeedsMax ? ", then max it" : "");
+                return chip;
+            }
             if (!p.Obtainable && p.State == PartState.Missing)
             {
                 chip.Text = p.Name + max;
@@ -253,6 +264,7 @@ namespace VSEvolutionHelper.UI
                 var row = new HintRowVM();
                 if (hint.Ready) { row.Lead = "Ready"; row.LeadBrush = Palette.Gold; }
                 else if (hint.Completes) { row.Lead = "Max"; row.LeadBrush = Palette.Gold; }
+                else if (StageItems.CompletesWithStage(hint)) { row.Lead = "Stage"; row.LeadBrush = Palette.Blue; }
                 else row.Lead = "Toward";
 
                 var self = hint.Offered.State == PartState.Missing

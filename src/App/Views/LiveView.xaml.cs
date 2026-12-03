@@ -39,6 +39,9 @@ namespace VSEvolutionHelper.Views
             var session = _app.Session;
             var status = _app.Status;
             RenderPriorities();
+            // Missing ingredients lying on the stage show in blue (none outside a run).
+            var live = session.Connected ? session.State : null;
+            StageItems.Set(live != null && live.InRun ? live.FloorItems : null);
 
             if (!session.Connected)
             {
@@ -200,6 +203,7 @@ namespace VSEvolutionHelper.Views
             var hints = EvolutionLogic.HintsFor(idx, id, held, availability);
             if (hints.Count > 0) score += 10 + Math.Min(hints.Count, 9);
             if (hints.Any(h => h.Completes || h.Ready)) score += 100;
+            else if (hints.Any(StageItems.CompletesWithStage)) score += 60; // completes with an item lying on the stage
             return score;
         }
 

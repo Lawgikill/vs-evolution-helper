@@ -135,7 +135,7 @@ namespace VSEvolutionHelper
                 LevelUpOpen = !pick && !found && !floor,
                 CanQuickPause = !pick && !found,
                 Minimap = new MinimapState { On = true, Width = 300, Opacity = 0.9f, Zoom = 1, ZoomMin = 0.1f, ZoomMax = 5, Shown = true },
-                Offered = pick || found ? new List<string>() : new[] { "Spellbinder", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
+                Offered = pick || found ? new List<string>() : new[] { "Fire Wand", "Pummarola", "Cross", "Armor" }.Select(Id).Where(x => x != null).ToList(),
             };
             if (found) state.Found = "ARMADIO";
             if (pick)

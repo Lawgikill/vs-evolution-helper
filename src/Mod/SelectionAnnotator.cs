@@ -52,7 +52,7 @@ namespace EvolutionHelper
             {
                 var idx = CatalogBuilder.EnsureBuilt();
                 var held = HeldFor(ui);
-                var hints = RichText.CardLines(idx, item.Id, held, GameState.AvailabilityNow(idx, held));
+                var hints = RichText.CardLines(idx, item.Id, held, GameState.AvailabilityNow(idx, held), FloorItems.CurrentIds);
                 item.Hint = RichText.CompactHint(hints);
                 item.ShortHint = RichText.CompactHint(hints, resultOnly: true);
                 item.Priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, item.Id, held);

@@ -26,7 +26,7 @@
   - The game's own item icons throughout.
   - **Setup**: one button to install, update, disable or remove the mod.
 
-Colours used everywhere: **green** = you have it, **yellow** = you have it but it needs more levels (e.g. `Whip 5/8`), **red** = you're missing it, **gold** = ready to evolve (open a chest).
+Colours used everywhere: **green** = you have it, **yellow** = you have it but it needs more levels (e.g. `Whip 5/8`), **red** = you're missing it, **blue** = you're missing it but it's lying on this stage (pick it up there; a choice whose missing ingredients are all on the stage is marked **Stage**), **gold** = ready to evolve (open a chest).
 
 All recipes are read from the game itself, so every DLC you own is included and they stay correct after game updates.
 

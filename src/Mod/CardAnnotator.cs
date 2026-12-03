@@ -74,7 +74,7 @@ namespace EvolutionHelper
                 var held = HeldFor(ui);
                 var onScreen = OfferedIds();
                 onScreen.Add(id);
-                lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen));
+                lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen), FloorItems.CurrentIds);
                 priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held);
                 onStage = FloorLogic.SuggestSkip(idx, id, held, FloorItems.CurrentIds, PriorityPicks.Ids);
             }

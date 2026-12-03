@@ -30,7 +30,7 @@ namespace EvolutionHelper
         private static bool _tall;
         private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines, string Priority, bool OnStage, Transform Card, TMP_Text Name)> Pending = new();
         /// <summary>Samples treated as lying on the stage, to show the "pick it up there instead" warning.</summary>
-        private static readonly HashSet<string> PreviewOnStage = new HashSet<string> { "Spinach" };
+        private static readonly HashSet<string> PreviewOnStage = new HashSet<string> { "Spinach", "Fire Wand" };
 
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
@@ -124,6 +124,14 @@ namespace EvolutionHelper
             _frames = 0;
 
             if (!BuildFromGamePrefab(idx, held)) BuildLookAlike(idx, held);
+        }
+
+        /// <summary>The preview's pretend stage items, as ids (missing ones show in blue in the formulas).</summary>
+        private static HashSet<string> StageIds(CatalogIndex idx)
+        {
+            var ids = new HashSet<string>();
+            foreach (var name in PreviewOnStage) { var id = Id(idx, name); if (id != null) ids.Add(id); }
+            return ids;
         }
 
         private static bool OnStage(CatalogIndex idx, string id, string name, Dictionary<string, HeldItem> held) =>
@@ -221,7 +229,7 @@ namespace EvolutionHelper
                 if (desc != null)
                 {
                     desc.text = description;
-                    Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held)),
+                    Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held), StageIds(idx)),
                         PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), OnStage(idx, id, name, held), copy.transform, nameText));
                 }
             }
@@ -264,7 +272,7 @@ namespace EvolutionHelper
                 card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
                 var title = Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
                 var desc = Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, TextHeight), TextSize, true);
-                Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held)),
+                Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held), StageIds(idx)),
                     PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), OnStage(idx, id, name, held), rt, title));
                 y -= 190f;
             }
