@@ -37,6 +37,8 @@ namespace EvolutionHelper
             public string Description; // the game's own text, without hints
             /// <summary>Null, or why this is a priority pick ("" = the item itself, else the evolution it's for).</summary>
             public string Priority;
+            /// <summary>S to F (null when cards aren't annotated): the card's tier letter, colour and header line.</summary>
+            public PickRating Rating;
             public int PriorityVersion;
             /// <summary>Reasons not to take it (lying on the stage, a slot the priority picks need): the card is greyed
             /// out and pulses red, with the warning on top.</summary>
@@ -70,6 +72,7 @@ namespace EvolutionHelper
             var id = type.ToString();
             List<RichText.CardHint> lines = null;
             string priority = null;
+            PickRating rating = null;
             var warnings = new List<Advice.Warning>();
             if (Mod.AnnotateCards.Value)
             {
@@ -83,22 +86,23 @@ namespace EvolutionHelper
                 var priorities = Advice.Priorities(idx, held, player);
                 priority = PriorityLogic.Reason(idx, priorities, id, held);
                 warnings = Advice.For(idx, id, held, player, priorities, availability);
+                rating = PickRating.Rate(idx, id, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0);
             }
             var card = new Card
             {
                 Ui = ui, Index = index, Offered = id, Lines = lines, Description = ui._Description?.text,
-                Priority = priority, PriorityVersion = PriorityPicks.Version, Warnings = warnings,
+                Priority = priority, Rating = rating, PriorityVersion = PriorityPicks.Version, Warnings = warnings,
             };
             Cards[ui.Pointer] = card;
             RestoreSizing(ui._Description);
-            if (HasText(card) && !Apply(ui._Description, lines, priority: priority, warnings: warnings)) _pageNeedsRoom = true;
+            if (HasText(card) && !Apply(ui._Description, lines, priority: priority, warnings: warnings, rating: rating)) _pageNeedsRoom = true;
             SetLook(card);
         }
 
-        /// <summary>Gold for a priority pick, greyed out and red for a warning, else as the game draws it.</summary>
+        /// <summary>The card's tier: its letter, and gold, green or purple for S, A and B, greyed out and red for F.</summary>
         private static void SetLook(Card c)
         {
-            var look = c.Warnings.Count > 0 ? CardLook.Warning : c.Priority != null ? CardLook.Priority : CardLook.Plain;
+            var look = CardLooks.Of(c.Rating);
             CardHighlight.Set(c.Ui.transform, NameText(c.Ui), look, c.Ui._Background, CardHighlight.LevelUp, FadeParts(c.Ui));
         }
 
@@ -120,7 +124,7 @@ namespace EvolutionHelper
             CardHighlight.Set(ui.transform, NameText(ui), CardLook.Plain, ui._Background, CardHighlight.LevelUp, FadeParts(ui));
         }
 
-        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null || c.Warnings.Count > 0;
+        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null || c.Warnings.Count > 0 || TierLine(null, c.Rating) != null;
 
         private static TMP_Text NameText(LevelUpItemUI ui) => ui._Name != null ? ui._Name.GetComponent<TextMeshProUGUI>() : null;
 
@@ -141,9 +145,10 @@ namespace EvolutionHelper
         /// </summary>
         /// <returns>False if hint lines had to be left out or shrunk, i.e. the card could use more room.</returns>
         public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null,
-                                 List<Advice.Warning> warnings = null)
+                                 List<Advice.Warning> warnings = null, PickRating rating = null)
         {
-            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && (warnings == null || warnings.Count == 0))) return true;
+            var tierLine = priority == null ? TierLine(tmp, rating) : null;
+            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && tierLine == null && (warnings == null || warnings.Count == 0))) return true;
             lines = lines ?? new List<RichText.CardHint>();
             var text = tmp.text ?? string.Empty;
             if (text.Contains(Marker)) return true;
@@ -164,7 +169,7 @@ namespace EvolutionHelper
             var metrics = Measure(tmp, area.width, lines);
             // Same size on every card, never bigger than the description itself.
             float hintSize = Math.Min(HintSize, size);
-            string priorityLine = priority == null ? null : PriorityLine(tmp, priority);
+            string priorityLine = priority == null ? tierLine : PriorityLine(tmp, priority);
             var warningLines = WarningLines(tmp, warnings);
             // A warned card is greyed out: everything but the warning fades, so the warning is what you read.
             bool faded = warningLines.Count > 0;
@@ -324,11 +329,14 @@ namespace EvolutionHelper
                         var held = GameState.HeldMap(player);
                         var priorities = Advice.Priorities(idx, held, player);
                         var priority = PriorityLogic.Reason(idx, priorities, card.Offered, held);
-                        var warnings = Advice.For(idx, card.Offered, held, player, priorities, GameState.AvailabilityNow(idx, held, OfferedIds()));
-                        if (priority != card.Priority || !Advice.Same(warnings, card.Warnings))
+                        var availability = GameState.AvailabilityNow(idx, held, OfferedIds());
+                        var warnings = Advice.For(idx, card.Offered, held, player, priorities, availability);
+                        var rating = PickRating.Rate(idx, card.Offered, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0);
+                        if (priority != card.Priority || !Advice.Same(warnings, card.Warnings) || !rating.Same(card.Rating))
                         {
                             card.Priority = priority;
                             card.Warnings = warnings;
+                            card.Rating = rating;
                             SetLook(card);
                             if (card.Description != null && (tmp.text ?? string.Empty).Contains(Marker))
                             {
@@ -344,7 +352,7 @@ namespace EvolutionHelper
                     // the hints again.
                     card.Description = tmp.text;
                     RestoreSizing(tmp);
-                    if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings)) _pageNeedsRoom = true;
+                    if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings, rating: card.Rating)) _pageNeedsRoom = true;
                 }
                 if (dead != null) foreach (var p in dead) Cards.Remove(p);
                 if (Mod.AnnotateCards.Value) UpdateHeights();
@@ -372,7 +380,7 @@ namespace EvolutionHelper
                 if (tmp == null || card.Description == null) continue;
                 RestoreSizing(tmp);
                 tmp.text = card.Description;
-                if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings)) _pageNeedsRoom = true;
+                if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings, rating: card.Rating)) _pageNeedsRoom = true;
             }
         }
 
@@ -386,6 +394,16 @@ namespace EvolutionHelper
             foreach (var w in warnings)
                 list.Add($"<color={RichText.CardRed}><b>{mark}{w.Head}: {w.Text}</b></color>");
             return list;
+        }
+
+        /// <summary>"GREAT PICK for Bloody Tear" (A, the cards' dark green) or "GOOD PICK for Hellfire" (B, dark purple)
+        /// above the formulas, like the priority line; null for other tiers. <paramref name="tmp"/> may be null.</summary>
+        private static string TierLine(TMP_Text tmp, PickRating rating)
+        {
+            if (rating == null || rating.For == null) return null;
+            if (rating.Tier == PickTier.A) return $"<color={RichText.CardGreen}><b>{PickRating.Label(PickTier.A)}</b> for {rating.For}</color>";
+            if (rating.Tier == PickTier.B) return $"<color={RichText.CardPurple}><b>{PickRating.Label(PickTier.B)}</b> for {rating.For}</color>";
+            return null;
         }
 
         /// <summary>"★ PRIORITY PICK" (+ " for Bloody Tear") above the formulas, in the cards' dark gold.</summary>

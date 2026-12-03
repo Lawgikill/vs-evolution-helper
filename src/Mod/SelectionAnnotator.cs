@@ -35,6 +35,8 @@ namespace EvolutionHelper
             public string Hint;
             public string ShortHint; // just "= Result", when the whole formula is too wide
             public string Priority;
+            /// <summary>S to F (null when cards aren't annotated): the cell's tier letter and colour.</summary>
+            public PickRating Rating;
             public int PriorityVersion;
         }
 
@@ -65,6 +67,7 @@ namespace EvolutionHelper
         private static void Fill(Item item)
         {
             item.Hint = item.ShortHint = item.Priority = null;
+            item.Rating = null;
             item.Warnings = new List<Advice.Warning>();
             if (!Mod.AnnotateCards.Value) return;
             var idx = CatalogBuilder.EnsureBuilt();
@@ -77,6 +80,7 @@ namespace EvolutionHelper
             var priorities = Advice.Priorities(idx, held, player);
             item.Priority = PriorityLogic.Reason(idx, priorities, item.Id, held);
             item.Warnings = Advice.For(idx, item.Id, held, player, priorities, availability);
+            item.Rating = PickRating.Rate(idx, item.Id, held, FloorItems.CurrentIds, priorities, availability, item.Warnings.Count > 0);
             if (item.Warnings.Count > 0)
             {
                 // The warning replaces the formula: it's what matters for this cell.
@@ -90,7 +94,7 @@ namespace EvolutionHelper
         private static void SetLook(Item item)
         {
             var ui = item.Ui;
-            var look = item.Warnings.Count > 0 ? CardLook.Warning : item.Priority != null ? CardLook.Priority : CardLook.Plain;
+            var look = CardLooks.Of(item.Rating);
             CardHighlight.Set(ui.transform, ui._Name, look, ui._BackgroundImage, CardHighlight.Selection, new[]
             {
                 ui._Icon != null ? ui._Icon.gameObject : null,
@@ -189,11 +193,12 @@ namespace EvolutionHelper
                     if (item.PriorityVersion != PriorityPicks.Version && Mod.AnnotateCards.Value)
                     {
                         item.PriorityVersion = PriorityPicks.Version;
-                        var (hint, priority, warnings) = (item.Hint, item.Priority, item.Warnings);
+                        var (hint, priority, warnings, rating) = (item.Hint, item.Priority, item.Warnings, item.Rating);
                         Fill(item);
-                        if (hint != item.Hint || priority != item.Priority || !Advice.Same(warnings, item.Warnings))
+                        if (hint != item.Hint || priority != item.Priority || !Advice.Same(warnings, item.Warnings) ||
+                            !(item.Rating == null ? rating == null : item.Rating.Same(rating)))
                         {
-                            SetLook(item); // takes off the old look (and its star) first
+                            SetLook(item); // takes off the old look (and its letter) first
                             if (tmp != null && item.Name != null)
                             {
                                 Restore(tmp);

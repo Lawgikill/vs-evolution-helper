@@ -142,7 +142,7 @@ namespace VSEvolutionHelper.Views
 
         /// <summary>
         /// The pick-any-one grid (Arma Dio, Candybox): a card for every option that does something for your evolutions,
-        /// best first (priority picks, then what completes a recipe, then what moves one forward, then the game's
+        /// best first (by tier, S to F, then what completes a recipe, then what moves one forward, then the game's
         /// order); the rest in one line.
         /// </summary>
         private void RenderPick(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability, Dictionary<string, FloorItem> onStage)
@@ -168,14 +168,15 @@ namespace VSEvolutionHelper.Views
                 })
                 .ToList();
             PickChoices.ItemsSource = ranked.Where(r => r.Score > 0)
-                .OrderByDescending(r => r.Score).ThenBy(r => r.Order)
                 .Select(r =>
                 {
                     var vm = Vm.Option(idx, r.Id, held, availability, Floor(onStage, r.Id), takesSlot: true);
                     vm.CardWidth = Vm.OptionCardWidth; // in columns, like the Grimoire
                     vm.CardMargin = new Thickness(0, 0, 8, 8);
-                    return vm;
+                    return new { r.Score, r.Order, Vm = vm };
                 })
+                .OrderBy(x => x.Vm.Tier).ThenByDescending(x => x.Score).ThenBy(x => x.Order) // S first, F last
+                .Select(x => x.Vm)
                 .ToList();
             var rest = ranked.Where(r => r.Score == 0).Select(r => idx.NameOf(r.Id)).ToList();
             PickRest.Text = rest.Count == 0 ? "" : "In no evolution you can still make: " + string.Join(", ", rest);

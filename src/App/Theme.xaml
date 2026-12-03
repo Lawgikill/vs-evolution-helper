@@ -605,13 +605,20 @@
             <StackPanel>
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Subtitle}" Foreground="{StaticResource Muted}" VerticalAlignment="Center" />
-                    <Border DockPanel.Dock="Right" Visibility="{Binding PriorityVisibility}" Background="{StaticResource Gold}" CornerRadius="3"
-                            Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding PriorityText}">
-                        <TextBlock Text="★ PRIORITY" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
+                    <!-- The verdict for S, A and B ("★ PRIORITY", "GREAT PICK", "GOOD PICK"), in the tier's colour -->
+                    <Border DockPanel.Dock="Right" Visibility="{Binding VerdictVisibility}" Background="{Binding TierBrush}" CornerRadius="3"
+                            Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding TierToolTip}">
+                        <TextBlock Text="{Binding VerdictText}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
                     <Border DockPanel.Dock="Right" Visibility="{Binding WarnVisibility}" Background="{StaticResource Red}" CornerRadius="3"
                             Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding WarnText}">
                         <TextBlock Text="{Binding WarnBadge}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
+                    </Border>
+                    <!-- The tier letter, S to F: never greyed out -->
+                    <Border DockPanel.Dock="Left" Background="{Binding TierBrush}" CornerRadius="3" Width="24" Height="24" Margin="0,0,8,0"
+                            VerticalAlignment="Center" ToolTip="{Binding TierToolTip}">
+                        <TextBlock Text="{Binding TierLetter}" Foreground="{StaticResource Dark}" FontWeight="Black" FontSize="15"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                     </Border>
                     <!-- A choice with a warning is greyed out, all but the warning -->
                     <StackPanel Orientation="Horizontal" Opacity="{Binding ContentOpacity}">

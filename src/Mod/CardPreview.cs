@@ -29,7 +29,7 @@ namespace EvolutionHelper
         private static int _frames;
         private static bool _tall;
         private static readonly List<(TMP_Text Text, List<RichText.CardHint> Lines, string Priority, List<Advice.Warning> Warnings,
-                                      Transform Card, TMP_Text Name, Image Background, GameObject[] Fade)> Pending = new();
+                                      PickRating Rating, Transform Card, TMP_Text Name, Image Background, GameObject[] Fade)> Pending = new();
         /// <summary>Samples treated as lying on the stage, to show the "pick it up there instead" warning.</summary>
         private static readonly HashSet<string> PreviewOnStage = new HashSet<string> { "Spinach", "Fire Wand" };
         /// <summary>A sample that shows the slot warning (as if a priority pick still needed the last weapon slot).</summary>
@@ -38,17 +38,18 @@ namespace EvolutionHelper
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
 
+        /// <summary>One card per tier, top to bottom (the column runs off a 1080p screen after about six cards).</summary>
         private static readonly (string Name, string Description)[] Samples =
         {
-            ("Whip", "Base Damage up by 5."),
-            ("Magic Wand", "Fires 1 more projectile."),
-            ("Crown", "Gains 8% more experience."), // a priority pick, if it's one in the companion
-            ("Attractorb", "Pickup range up by 50%."), // two formulas with the held Santa Water and Umbra
-            // Not held, and its partner isn't either: shows a missing ingredient that must be maxed.
-            ("Spinach", "Raises inflicted damage by 10%."),
-            ("Runetracer", "Passes through enemies, bounces around."), // the slot warning
-            // Too long to leave room for a full-size hint: exercises the last-resort path.
+            ("Whip", "Base Damage up by 5."),                 // A: Hollow Heart is held
+            ("Crown", "Gains 8% more experience."),          // S, if it's a priority pick in the companion (else B)
+            // B, and too long to leave room for a full-size hint: exercises the last-resort path.
             ("Clock Lancet", "Chance to freeze enemies in time. Frozen enemies take extra damage and move slower for a while after thawing."),
+            ("Cherry Bomb", "Bounces around, then explodes."), // C: a weapon in no evolution
+            ("Hollow Heart", "Max Health up by 20%."),        // D: another level moves no evolution you have a piece of
+            // F: lying on the stage. Its partner isn't held either: shows a missing ingredient that must be maxed.
+            ("Spinach", "Raises inflicted damage by 10%."),
+            ("Runetracer", "Passes through enemies, bounces around."), // F: the slot warning
         };
 
         public static void Tick()
@@ -83,13 +84,12 @@ namespace EvolutionHelper
             {
                 // Layout has run: the cards have their real sizes now, so the hints can be fitted like in a run.
                 if (_column != null) LayoutRebuilder.ForceRebuildLayoutImmediate(_column);
-                foreach (var (text, lines, priority, warnings, card, name, background, fade) in Pending)
+                foreach (var (text, lines, priority, warnings, rating, card, name, background, fade) in Pending)
                 {
                     // Only the text box grows here (enough to check what fits), not the card behind it.
                     if (_tall) text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, text.rectTransform.rect.height + CardHeights.MaxExtra);
-                    CardAnnotator.Apply(text, lines, preview: true, priority: priority, warnings: warnings);
-                    var look = warnings.Count > 0 ? CardLook.Warning : priority != null ? CardLook.Priority : CardLook.Plain;
-                    CardHighlight.Set(card, name, look, background, "preview", fade);
+                    CardAnnotator.Apply(text, lines, preview: true, priority: priority, warnings: warnings, rating: rating);
+                    CardHighlight.Set(card, name, CardLooks.Of(rating), background, "preview", fade);
                 }
                 Pending.Clear();
             }
@@ -148,6 +148,9 @@ namespace EvolutionHelper
                 list.Add(new Advice.Warning { Head = "LAST WEAPON SLOT", Text = "keep it for Pentagram (Gorgeous Moon)" });
             return list;
         }
+
+        private static PickRating Rate(CatalogIndex idx, string id, Dictionary<string, HeldItem> held, List<Advice.Warning> warnings) =>
+            PickRating.Rate(idx, id, held, StageIds(idx), PriorityPicks.Ids, GameState.AvailabilityNow(idx, held), warnings.Count > 0);
 
         private static HeldItem Held(CatalogIndex idx, string name, int level)
         {
@@ -243,8 +246,9 @@ namespace EvolutionHelper
                 if (desc != null)
                 {
                     desc.text = description;
+                    var warnings = Warnings(idx, id, name, held);
                     Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held), StageIds(idx)),
-                        PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), Warnings(idx, id, name, held), copy.transform, nameText, background, fade));
+                        PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), warnings, Rate(idx, id, held, warnings), copy.transform, nameText, background, fade));
                 }
             }
             holder.SetActive(true);
@@ -286,8 +290,9 @@ namespace EvolutionHelper
                 card.AddComponent<Image>().color = new Color(0.66f, 0.66f, 0.68f, 1f);
                 var title = Text(rt, template, name + IconAtlas.Tag(id), new Vector2(110f, -12f), new Vector2(CardWidth - 130f, 40f), TitleSize, false);
                 var desc = Text(rt, template, description, new Vector2(20f, -58f), new Vector2(TextWidth, TextHeight), TextSize, true);
+                var warnings = Warnings(idx, id, name, held);
                 Pending.Add((desc, RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held), StageIds(idx)),
-                    PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), Warnings(idx, id, name, held), rt, title, null, new[] { title.gameObject }));
+                    PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held), warnings, Rate(idx, id, held, warnings), rt, title, null, new[] { title.gameObject }));
                 y -= 190f;
             }
             MelonLogger.Msg("Card preview: game card prefab not loaded, using look-alike cards");

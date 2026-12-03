@@ -26,6 +26,28 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush PriorityPanel = Make(0x3A, 0x33, 0x1E);
         /// <summary>Card background for a choice with a warning: the panel with a red wash.</summary>
         public static readonly Brush WarnPanel = Make(0x3A, 0x1E, 0x22);
+        /// <summary>B tier ("good pick").</summary>
+        public static readonly Brush Purple = Make(0xB4, 0x8C, 0xFF);
+        /// <summary>Card backgrounds for A and B: the panel with a green or purple wash.</summary>
+        public static readonly Brush GreatPanel = Make(0x1F, 0x36, 0x22);
+        public static readonly Brush GoodPanel = Make(0x2B, 0x22, 0x3C);
+        /// <summary>Tier letters C and D: no colour of their own.</summary>
+        public static readonly Brush TierC = Make(0xC8, 0xCC, 0xD8);
+        public static readonly Brush TierD = Make(0x70, 0x70, 0x7E);
+
+        /// <summary>The colour of a tier's letter badge (S gold, A green, B purple, C light grey, D grey, F red).</summary>
+        public static Brush Tier(PickTier tier)
+        {
+            switch (tier)
+            {
+                case PickTier.S: return Gold;
+                case PickTier.A: return Green;
+                case PickTier.B: return Purple;
+                case PickTier.C: return TierC;
+                case PickTier.D: return TierD;
+                default: return Red;
+            }
+        }
         public static readonly Brush Transparent = Brushes.Transparent;
 
         private static SolidColorBrush _warnPulse;
@@ -146,7 +168,15 @@ namespace VSEvolutionHelper.UI
         public Brush Background { get; set; } = Palette.Panel;
         /// <summary>"Priority pick" or "Priority pick for Bloody Tear"; null if it isn't one.</summary>
         public string PriorityText { get; set; }
-        public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>How good a pick it is, S to F: the letter badge before the icon.</summary>
+        public PickTier Tier { get; set; } = PickTier.D;
+        public string TierLetter => Tier.ToString();
+        public Brush TierBrush => Palette.Tier(Tier);
+        /// <summary>"A · Great pick: you'll have every piece of Bloody Tear."</summary>
+        public string TierToolTip { get; set; }
+        /// <summary>"★ PRIORITY", "GREAT PICK", "GOOD PICK" on the right (S, A, B); null for the others.</summary>
+        public string VerdictText { get; set; }
+        public Visibility VerdictVisibility => VerdictText == null ? Visibility.Collapsed : Visibility.Visible;
         /// <summary>Why not to take it here (lying on the stage, a slot the priority picks need), or null. A card with a
         /// warning is greyed out (<see cref="ContentOpacity"/>) except for the warning itself.</summary>
         public string WarnText { get; set; }
@@ -264,10 +294,6 @@ namespace VSEvolutionHelper.UI
             return row;
         }
 
-        /// <summary>
-        /// One option on the level-up screen and what it does for your evolutions, matching the in-game card hints:
-        /// "Ready", "Max Whip to Lv 8 → Bloody Tear", or "Empty Tome + Globus → Nitesco".
-        /// </summary>
         /// <summary>Which way and how far a floor item is: "↗ about 7.5 screens away".</summary>
         public static string Where(FloorItem f)
         {
@@ -277,7 +303,8 @@ namespace VSEvolutionHelper.UI
         }
 
         /// <summary>
-        /// A choice, as on the level-up screen. With <paramref name="onStage"/> (the same item lying on the stage), a
+        /// A choice, as on the level-up screen, and what it does for your evolutions (the same formulas as the in-game
+        /// card), rated S to F (<see cref="PickRating"/>). With <paramref name="onStage"/> (the same item lying on the stage), a
         /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot. With
         /// <paramref name="takesSlot"/> (a level-up or the pick-any-one grid), a new item that would leave too few slots
         /// for what the priority picks still need gets a warning too.
@@ -322,23 +349,18 @@ namespace VSEvolutionHelper.UI
                         : completes ? "You'll have every ingredient; max " + string.Join(", ", hint.StillLeveling.Select(x => x.Name)) + " to evolve"
                         : hint.View.Name,
                 });
-                if (completes) vm.BorderBrush = Palette.Gold;
                 vm.Hints.Add(row);
             }
             if (hints.Count > 6) vm.Hints.Add(new HintRowVM { Lead = "", Chips = { ChipVM.Plain($"+{hints.Count - 6} more") } });
             if (hints.Count == 0)
                 vm.Empty = alreadyHeld ? "Another level doesn't move any evolution forward." : "Not part of an evolution you can still make.";
 
-            // Priority picks: as loud as the game's card (gold border, gold wash, badge).
-            // Picks that can't be made anymore (no slot left for an ingredient) don't count.
+            // Picks that can't be made anymore (no slot left for an ingredient) don't count as priority picks.
             var priorities = RunSlots.Priorities;
             var reason = PriorityLogic.Reason(idx, priorities, offered, held);
             if (reason != null)
             {
                 vm.PriorityText = PriorityLogic.Label(reason);
-                vm.BorderBrush = Palette.Gold;
-                vm.BorderThickness = new Thickness(2);
-                vm.Background = Palette.PriorityPanel;
                 if (vm.Empty != null) vm.Empty = vm.PriorityText + ".";
             }
 
@@ -360,12 +382,29 @@ namespace VSEvolutionHelper.UI
             {
                 vm.WarnText = string.Join("\n", warnings);
                 vm.WarnBadge = badge;
-                vm.BorderBrush = Palette.WarnPulse;
-                vm.BorderThickness = new Thickness(2);
-                vm.Background = Palette.WarnPanel;
                 vm.ContentOpacity = 0.4;
             }
+
+            // The rating, as loud as the game's card: S gold, A green, B purple (border, wash, badge), F red and pulsing.
+            var rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0);
+            vm.Tier = rating.Tier;
+            vm.TierToolTip = rating.Sentence();
+            switch (rating.Tier)
+            {
+                case PickTier.S: Look(vm, Palette.Gold, Palette.PriorityPanel, "★ PRIORITY"); break;
+                case PickTier.A: Look(vm, Palette.Green, Palette.GreatPanel, "GREAT PICK"); break;
+                case PickTier.B: Look(vm, Palette.Purple, Palette.GoodPanel, "GOOD PICK"); break;
+                case PickTier.F: Look(vm, Palette.WarnPulse, Palette.WarnPanel, null); break;
+            }
             return vm;
+        }
+
+        private static void Look(OptionVM vm, Brush border, Brush background, string verdict)
+        {
+            vm.BorderBrush = border;
+            vm.BorderThickness = new Thickness(2);
+            vm.Background = background;
+            vm.VerdictText = verdict;
         }
 
         public static ChipVM Held(CatalogIndex idx, HeldItem h)

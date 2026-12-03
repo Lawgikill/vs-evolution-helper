@@ -25,6 +25,8 @@ namespace EvolutionHelper
         public const string CardGrey = "#33333C";
         /// <summary>Missing, but lying on the stage: pick it up there.</summary>
         public const string CardBlue = "#0B4A9E";
+        /// <summary>B tier ("GOOD PICK") on the card's light text area.</summary>
+        public const string CardPurple = "#5A2A9E";
         public const string Blue = "#6CC4FF";
 
         /// <summary>One item in a card formula: icon, name, a suffix that must stay visible ("5/8", "\u00B7 max") and a colour.</summary>
