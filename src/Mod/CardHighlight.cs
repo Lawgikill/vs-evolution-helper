@@ -14,11 +14,12 @@ namespace EvolutionHelper
 
     internal static class CardLooks
     {
-        /// <summary>The look for a rating (D, and no rating at all, look as the game draws them).</summary>
-        public static CardLook Of(PickRating rating)
+        /// <summary>The look for a rating (D, and no rating at all, look as the game draws them).
+        /// <paramref name="nothingBetter"/>: no choice on the same page is rated above D (<see cref="PickRating.OnPage"/>).</summary>
+        public static CardLook Of(PickRating rating, bool nothingBetter = false)
         {
             if (rating == null) return CardLook.Plain;
-            switch (rating.Tier)
+            switch (rating.OnPage(nothingBetter))
             {
                 case PickTier.S: return CardLook.Priority;
                 case PickTier.A: return CardLook.Great;

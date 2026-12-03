@@ -80,7 +80,13 @@ namespace VSEvolutionHelper.Views
             var onStage = OnStage(state);
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
-            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o), takesSlot: true)).ToList() : null;
+            List<OptionVM> choices = null;
+            if (choosing)
+            {
+                choices = state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o), takesSlot: true)).ToList();
+                Vm.OnPage(choices); // nothing better on offer: what completes a set with the stage lights up
+            }
+            Choices.ItemsSource = choices;
             RenderFound(idx, state.Found, held, availability);
             RenderPick(idx, state, held, availability, onStage);
             RenderFloor(idx, state, held, availability);
@@ -167,7 +173,8 @@ namespace VSEvolutionHelper.Views
                         : PickScore(idx, id, held, availability, priorities),
                 })
                 .ToList();
-            PickChoices.ItemsSource = ranked.Where(r => r.Score > 0)
+            // Every option is rated, the ones in the line below too: whether anything beats plain depends on all of them.
+            var built = ranked
                 .Select(r =>
                 {
                     var vm = Vm.Option(idx, r.Id, held, availability, Floor(onStage, r.Id), takesSlot: true);
@@ -175,6 +182,9 @@ namespace VSEvolutionHelper.Views
                     vm.CardMargin = new Thickness(0, 0, 8, 8);
                     return new { r.Score, r.Order, Vm = vm };
                 })
+                .ToList();
+            Vm.OnPage(built.Select(x => x.Vm).ToList());
+            PickChoices.ItemsSource = built.Where(x => x.Score > 0)
                 .OrderBy(x => x.Vm.Tier).ThenByDescending(x => x.Score).ThenBy(x => x.Order) // priority picks first, warnings last
                 .Select(x => x.Vm)
                 .ToList();

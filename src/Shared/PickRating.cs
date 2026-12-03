@@ -12,7 +12,8 @@ namespace EvolutionHelper.Shared
     /// level moves no evolution forward. A new item is only an A when taking it makes an evolution ready for the next
     /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
     /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
-    /// included.
+    /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), a new item that would complete an
+    /// evolution with what's in your inventory and what's lying on the stage is a C instead (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
@@ -27,6 +28,10 @@ namespace EvolutionHelper.Shared
         /// name). A, B: the name of the evolution it moves forward (the closest, if several). Otherwise null.
         /// </summary>
         public string For { get; set; }
+
+        /// <summary>A new item (D) that would complete an evolution with pieces in your inventory or lying on the stage
+        /// (free to pick up): a C on a page with nothing better.</summary>
+        public bool Completable { get; set; }
 
         /// <summary>
         /// Rates taking <paramref name="offered"/>. <paramref name="warned"/>: a warning applies (F). Items lying on the
@@ -45,9 +50,13 @@ namespace EvolutionHelper.Shared
             // the item itself needing no more levels).
             if (held == null || !held.ContainsKey(offered))
             {
+                string completes = null;
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
+                {
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
-                return new PickRating { Tier = PickTier.D };
+                    if (completes == null && AllPieces(hint, onStage)) completes = hint.View.Name;
+                }
+                return new PickRating { Tier = PickTier.D, For = completes, Completable = completes != null };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -74,6 +83,22 @@ namespace EvolutionHelper.Shared
         private static bool Have(Part part, ICollection<string> onStage) =>
             part.State != PartState.Missing || (onStage != null && onStage.Contains(part.Id));
 
-        public bool Same(PickRating other) => other != null && other.Tier == Tier && other.For == For;
+        public bool Same(PickRating other) => other != null && other.Tier == Tier && other.For == For && other.Completable == Completable;
+
+        /// <summary>
+        /// The tier among the other choices on the same page (a level-up, the Arma Dio grid): when none of them is above
+        /// D (red ones don't count), a <see cref="Completable"/> new item is a C. <paramref name="nothingBetter"/> comes
+        /// from <see cref="NothingAbovePlain"/>.
+        /// </summary>
+        public PickTier OnPage(bool nothingBetter) => nothingBetter && Tier == PickTier.D && Completable ? PickTier.C : Tier;
+
+        /// <summary>No choice on the page is rated above D (S, A, B or C).</summary>
+        public static bool NothingAbovePlain(IEnumerable<PickRating> page)
+        {
+            if (page == null) return true;
+            foreach (var r in page)
+                if (r != null && r.Tier < PickTier.D) return false;
+            return true;
+        }
     }
 }

@@ -17,7 +17,8 @@
     - Softer: it moves an evolution forward, but a piece is still missing (leveling Fire Wand without Spinach).
     - Faint: a weapon whose level moves no evolution forward (its partner is locked, say).
     - A new item glows brightest only when taking it makes an evolution ready for the next chest: Hollow Heart once your Whip is at level 8 (but not a new Fire Wand while you hold Spinach: it still needs 8 levels).
-    - Other new items, and anything else, look as the game draws them: another level of a weapon you hold comes first, unless the new item is a priority pick. A piece lying on the stage counts as one you have: leveling Fire Wand with a Spinach on the stage glows brightest.
+    - Other new items, and anything else, look as the game draws them: another level of a weapon you hold comes first, unless the new item is a priority pick.
+    - When nothing on a level-up (or the Arma Dio / Candybox grid) is better than that, a new item that would complete an evolution with what you hold and what's lying on the stage glows faintly: a Santa Water with an Attractorb on the stage, say. A piece lying on the stage counts as one you have: leveling Fire Wand with a Spinach on the stage glows brightest.
   - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
   - **Items lying on the stage**: a card offering one as a new item says "ON THIS STAGE: pick it up there instead". Picked up on the stage, it doesn't use one of your slots, so the level-up can go to something else. Priority picks are exempt.

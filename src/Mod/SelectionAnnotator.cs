@@ -37,6 +37,8 @@ namespace EvolutionHelper
             public string Priority;
             /// <summary>How good a pick it is (null when cards aren't annotated): the cell's colour.</summary>
             public PickRating Rating;
+            /// <summary>The look it was given last (it depends on the other cells too, see <see cref="RefreshLooks"/>).</summary>
+            public CardLook Look;
             public int PriorityVersion;
         }
 
@@ -94,13 +96,32 @@ namespace EvolutionHelper
         private static void SetLook(Item item)
         {
             var ui = item.Ui;
-            var look = CardLooks.Of(item.Rating);
-            CardHighlight.Set(ui.transform, ui._Name, look, ui._BackgroundImage, CardHighlight.Selection, new[]
+            item.Look = CardLooks.Of(item.Rating, NothingBetter());
+            CardHighlight.Set(ui.transform, ui._Name, item.Look, ui._BackgroundImage, CardHighlight.Selection, new[]
             {
                 ui._Icon != null ? ui._Icon.gameObject : null,
                 ui._WeaponFrame != null ? ui._WeaponFrame.gameObject : null,
                 ui._Description != null ? ui._Description.gameObject : null,
             });
+        }
+
+        private static bool Shown(Item item) => item.Ui != null && !item.Ui.WasCollected && item.Ui.gameObject.activeInHierarchy;
+
+        /// <summary>No cell in the grid is rated above plain (D): new items that complete a set light up faintly.</summary>
+        private static bool NothingBetter()
+        {
+            // Every frame: no list (see PickRating.NothingAbovePlain).
+            foreach (var item in Items.Values)
+                if (Shown(item) && item.Rating != null && item.Rating.Tier < PickTier.D) return false;
+            return true;
+        }
+
+        /// <summary>A cell's look depends on the others: bring each up to date.</summary>
+        private static void RefreshLooks()
+        {
+            bool nothingBetter = NothingBetter();
+            foreach (var item in Items.Values)
+                if (Shown(item) && CardLooks.Of(item.Rating, nothingBetter) != item.Look) SetLook(item);
         }
 
         private static CharacterController PlayerFor(WeaponSelectionItemUI ui)
@@ -215,6 +236,7 @@ namespace EvolutionHelper
                     }
                 }
                 if (dead != null) foreach (var p in dead) Items.Remove(p);
+                RefreshLooks();
             }
             catch (Exception ex)
             {

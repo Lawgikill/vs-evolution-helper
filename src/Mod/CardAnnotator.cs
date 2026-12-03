@@ -39,6 +39,8 @@ namespace EvolutionHelper
             public string Priority;
             /// <summary>How good a pick it is (null when cards aren't annotated): the card's colour.</summary>
             public PickRating Rating;
+            /// <summary>The look it was given last (it depends on the other cards too, see <see cref="RefreshLooks"/>).</summary>
+            public CardLook Look;
             public int PriorityVersion;
             /// <summary>Reasons not to take it (lying on the stage, a slot the priority picks need): the card is greyed
             /// out and pulses red, with the warning on top.</summary>
@@ -103,8 +105,25 @@ namespace EvolutionHelper
         /// the game draws it.</summary>
         private static void SetLook(Card c)
         {
-            var look = CardLooks.Of(c.Rating);
-            CardHighlight.Set(c.Ui.transform, NameText(c.Ui), look, c.Ui._Background, CardHighlight.LevelUp, FadeParts(c.Ui));
+            c.Look = CardLooks.Of(c.Rating, NothingBetter());
+            CardHighlight.Set(c.Ui.transform, NameText(c.Ui), c.Look, c.Ui._Background, CardHighlight.LevelUp, FadeParts(c.Ui));
+        }
+
+        /// <summary>No card on the page is rated above plain (D): new items that complete a set light up faintly.</summary>
+        private static bool NothingBetter()
+        {
+            // Every frame: no list (see PickRating.NothingAbovePlain).
+            foreach (var c in Cards.Values)
+                if (Alive(c) && c.Rating != null && c.Rating.Tier < PickTier.D) return false;
+            return true;
+        }
+
+        /// <summary>A card's look depends on the others (filled one by one, rerolled): bring each up to date.</summary>
+        private static void RefreshLooks()
+        {
+            bool nothingBetter = NothingBetter();
+            foreach (var c in Cards.Values)
+                if (Alive(c) && CardLooks.Of(c.Rating, nothingBetter) != c.Look) SetLook(c);
         }
 
         /// <summary>What a warning greys out besides the text: the icon, name, level and "New!".</summary>
@@ -355,6 +374,7 @@ namespace EvolutionHelper
                     if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings)) _pageNeedsRoom = true;
                 }
                 if (dead != null) foreach (var p in dead) Cards.Remove(p);
+                RefreshLooks();
                 if (Mod.AnnotateCards.Value) UpdateHeights();
             }
             catch (Exception ex)

@@ -159,6 +159,8 @@ namespace VSEvolutionHelper.UI
         public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
         /// <summary>How good a pick it is (<see cref="PickRating"/>): the card's colour, and the order of the pick-any-one grid.</summary>
         public PickTier Tier { get; set; } = PickTier.D;
+        /// <summary>The rating behind <see cref="Tier"/>, which can still change with the other choices (<see cref="Vm.OnPage"/>).</summary>
+        public PickRating Rating { get; set; }
         /// <summary>Why not to take it here (lying on the stage, a slot the priority picks need), or null. A card with a
         /// warning is greyed out (<see cref="ContentOpacity"/>) except for the warning itself.</summary>
         public string WarnText { get; set; }
@@ -369,9 +371,31 @@ namespace VSEvolutionHelper.UI
 
             // How good a pick it is, as loud as the game's card: pulsing gold for a priority pick, pulsing greens from
             // vivid to faint for good to decent picks, pulsing red for a warning; the rest as is.
-            var rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0);
-            vm.Tier = rating.Tier;
-            switch (rating.Tier)
+            vm.Rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0);
+            ApplyTier(vm, vm.Rating.Tier);
+            return vm;
+        }
+
+        /// <summary>
+        /// The choices on one page (a level-up, the pick-any-one grid): when none is rated above plain, a new item that
+        /// would complete an evolution with your inventory and what's lying on the stage pulses faintly (see
+        /// <see cref="PickRating.OnPage"/>).
+        /// </summary>
+        public static void OnPage(IList<OptionVM> page)
+        {
+            if (page == null || !PickRating.NothingAbovePlain(page.Select(v => v.Rating))) return;
+            foreach (var vm in page)
+            {
+                if (vm.Rating == null) continue;
+                var tier = vm.Rating.OnPage(true);
+                if (tier != vm.Tier) ApplyTier(vm, tier);
+            }
+        }
+
+        private static void ApplyTier(OptionVM vm, PickTier tier)
+        {
+            vm.Tier = tier;
+            switch (tier)
             {
                 case PickTier.S: Look(vm, Palette.GoldPulse, Palette.PriorityPanel); break;
                 case PickTier.A: Look(vm, Palette.GreatPulse, Palette.GreatPanel); break;
@@ -379,7 +403,6 @@ namespace VSEvolutionHelper.UI
                 case PickTier.C: Look(vm, Palette.DecentPulse, Palette.DecentPanel); break;
                 case PickTier.F: Look(vm, Palette.WarnPulse, Palette.WarnPanel); break;
             }
-            return vm;
         }
 
         private static void Look(OptionVM vm, Brush border, Brush background)
