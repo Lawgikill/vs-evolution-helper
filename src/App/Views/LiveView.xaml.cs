@@ -142,7 +142,7 @@ namespace VSEvolutionHelper.Views
 
         /// <summary>
         /// The pick-any-one grid (Arma Dio, Candybox): a card for every option that does something for your evolutions,
-        /// best first (by tier, S to F, then what completes a recipe, then what moves one forward, then the game's
+        /// best first (by how good a pick it is, then what completes a recipe, then what moves one forward, then the game's
         /// order); the rest in one line.
         /// </summary>
         private void RenderPick(CatalogIndex idx, LiveState state, Dictionary<string, HeldItem> held, Availability availability, Dictionary<string, FloorItem> onStage)
@@ -175,7 +175,7 @@ namespace VSEvolutionHelper.Views
                     vm.CardMargin = new Thickness(0, 0, 8, 8);
                     return new { r.Score, r.Order, Vm = vm };
                 })
-                .OrderBy(x => x.Vm.Tier).ThenByDescending(x => x.Score).ThenBy(x => x.Order) // S first, F last
+                .OrderBy(x => x.Vm.Tier).ThenByDescending(x => x.Score).ThenBy(x => x.Order) // priority picks first, warnings last
                 .Select(x => x.Vm)
                 .ToList();
             var rest = ranked.Where(r => r.Score == 0).Select(r => idx.NameOf(r.Id)).ToList();

@@ -38,18 +38,18 @@ namespace EvolutionHelper
         private static string Trigger => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper.preview");
         private static string Output => Path.Combine(MelonEnvironment.UserDataDirectory, "EvolutionHelper_preview.png");
 
-        /// <summary>One card per tier, top to bottom (the column runs off a 1080p screen after about six cards).</summary>
+        /// <summary>One card per kind of pick, best first (the column runs off a 1080p screen after about six cards).</summary>
         private static readonly (string Name, string Description)[] Samples =
         {
-            ("Whip", "Base Damage up by 5."),                 // A: Hollow Heart is held
-            ("Crown", "Gains 8% more experience."),          // S, if it's a priority pick in the companion (else B)
-            // B, and too long to leave room for a full-size hint: exercises the last-resort path.
+            ("Crown", "Gains 8% more experience."),          // gold, if it's a priority pick in the companion
+            ("Whip", "Base Damage up by 5."),                 // bright green: Hollow Heart is held
+            // Softer green, and too long to leave room for a full-size hint: exercises the last-resort path.
             ("Clock Lancet", "Chance to freeze enemies in time. Frozen enemies take extra damage and move slower for a while after thawing."),
-            ("Cherry Bomb", "Bounces around, then explodes."), // C: a weapon in no evolution
-            ("Hollow Heart", "Max Health up by 20%."),        // D: another level moves no evolution you have a piece of
-            // F: lying on the stage. Its partner isn't held either: shows a missing ingredient that must be maxed.
+            ("Cherry Bomb", "Bounces around, then explodes."), // faint green: a weapon in no evolution
+            ("Hollow Heart", "Max Health up by 20%."),        // plain, unless an evolution that needs it maxed is unlocked
+            // Red: lying on the stage. Its partner isn't held either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
-            ("Runetracer", "Passes through enemies, bounces around."), // F: the slot warning
+            ("Runetracer", "Passes through enemies, bounces around."), // red: the slot warning
         };
 
         public static void Tick()
@@ -88,7 +88,7 @@ namespace EvolutionHelper
                 {
                     // Only the text box grows here (enough to check what fits), not the card behind it.
                     if (_tall) text.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, text.rectTransform.rect.height + CardHeights.MaxExtra);
-                    CardAnnotator.Apply(text, lines, preview: true, priority: priority, warnings: warnings, rating: rating);
+                    CardAnnotator.Apply(text, lines, preview: true, priority: priority, warnings: warnings);
                     CardHighlight.Set(card, name, CardLooks.Of(rating), background, "preview", fade);
                 }
                 Pending.Clear();

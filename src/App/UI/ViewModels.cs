@@ -26,47 +26,35 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush PriorityPanel = Make(0x3A, 0x33, 0x1E);
         /// <summary>Card background for a choice with a warning: the panel with a red wash.</summary>
         public static readonly Brush WarnPanel = Make(0x3A, 0x1E, 0x22);
-        /// <summary>B tier ("good pick").</summary>
-        public static readonly Brush Purple = Make(0xB4, 0x8C, 0xFF);
-        /// <summary>Card backgrounds for A and B: the panel with a green or purple wash.</summary>
-        public static readonly Brush GreatPanel = Make(0x1F, 0x36, 0x22);
-        public static readonly Brush GoodPanel = Make(0x2B, 0x22, 0x3C);
-        /// <summary>Tier letters C and D: no colour of their own.</summary>
-        public static readonly Brush TierC = Make(0xC8, 0xCC, 0xD8);
-        public static readonly Brush TierD = Make(0x70, 0x70, 0x7E);
-
-        /// <summary>The colour of a tier's letter badge (S gold, A green, B purple, C light grey, D grey, F red).</summary>
-        public static Brush Tier(PickTier tier)
-        {
-            switch (tier)
-            {
-                case PickTier.S: return Gold;
-                case PickTier.A: return Green;
-                case PickTier.B: return Purple;
-                case PickTier.C: return TierC;
-                case PickTier.D: return TierD;
-                default: return Red;
-            }
-        }
+        /// <summary>Card backgrounds for good picks, best to worst: the panel with a green wash, ever fainter.</summary>
+        public static readonly Brush GreatPanel = Make(0x1C, 0x38, 0x22);
+        public static readonly Brush GoodPanel = Make(0x1E, 0x2E, 0x24);
+        public static readonly Brush DecentPanel = Make(0x1F, 0x26, 0x25);
         public static readonly Brush Transparent = Brushes.Transparent;
 
-        private static SolidColorBrush _warnPulse;
+        private static SolidColorBrush _warnPulse, _goldPulse, _greatPulse, _goodPulse, _decentPulse;
 
-        /// <summary>Red that keeps pulsing, for the border of a choice with a warning. One brush for every card, so a
-        /// card the Live tab re-creates on an update picks up the same beat instead of starting over.</summary>
-        public static Brush WarnPulse
+        // Pulsing borders, as on the game's cards. One brush per colour for every card, so a card the Live tab re-creates
+        // on an update picks up the same beat instead of starting over.
+        /// <summary>A choice with a warning: red, blinking fastest.</summary>
+        public static Brush WarnPulse => Pulsing(ref _warnPulse, Color.FromRgb(0xFF, 0x4A, 0x4A), 1.0, 0.2, 0.55);
+        /// <summary>A priority pick.</summary>
+        public static Brush GoldPulse => Pulsing(ref _goldPulse, Color.FromRgb(0xFF, 0xD2, 0x4A), 1.0, 0.45, 0.9);
+        /// <summary>Good picks, best to worst: a vivid green to a greyish one, ever weaker and slower.</summary>
+        public static Brush GreatPulse => Pulsing(ref _greatPulse, Color.FromRgb(0x3D, 0xF0, 0x5A), 1.0, 0.4, 0.75);
+        public static Brush GoodPulse => Pulsing(ref _goodPulse, Color.FromRgb(0x4C, 0xAF, 0x5C), 0.8, 0.25, 1.0);
+        public static Brush DecentPulse => Pulsing(ref _decentPulse, Color.FromRgb(0x7A, 0xA0, 0x7E), 0.6, 0.15, 1.3);
+
+        private static Brush Pulsing(ref SolidColorBrush brush, Color color, double from, double to, double seconds)
         {
-            get
+            if (brush != null) return brush;
+            brush = new SolidColorBrush(color);
+            brush.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(from, to, new Duration(TimeSpan.FromSeconds(seconds)))
             {
-                if (_warnPulse != null) return _warnPulse;
-                _warnPulse = new SolidColorBrush(Color.FromRgb(0xFF, 0x4A, 0x4A));
-                _warnPulse.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(1.0, 0.2, new Duration(TimeSpan.FromSeconds(0.55)))
-                {
-                    AutoReverse = true,
-                    RepeatBehavior = RepeatBehavior.Forever,
-                });
-                return _warnPulse;
-            }
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+            });
+            return brush;
         }
 
         private static Brush Make(byte r, byte g, byte b)
@@ -168,15 +156,9 @@ namespace VSEvolutionHelper.UI
         public Brush Background { get; set; } = Palette.Panel;
         /// <summary>"Priority pick" or "Priority pick for Bloody Tear"; null if it isn't one.</summary>
         public string PriorityText { get; set; }
-        /// <summary>How good a pick it is, S to F: the letter badge before the icon.</summary>
+        public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>How good a pick it is (<see cref="PickRating"/>): the card's colour, and the order of the pick-any-one grid.</summary>
         public PickTier Tier { get; set; } = PickTier.D;
-        public string TierLetter => Tier.ToString();
-        public Brush TierBrush => Palette.Tier(Tier);
-        /// <summary>"A · Great pick: you'll have every piece of Bloody Tear."</summary>
-        public string TierToolTip { get; set; }
-        /// <summary>"★ PRIORITY", "GREAT PICK", "GOOD PICK" on the right (S, A, B); null for the others.</summary>
-        public string VerdictText { get; set; }
-        public Visibility VerdictVisibility => VerdictText == null ? Visibility.Collapsed : Visibility.Visible;
         /// <summary>Why not to take it here (lying on the stage, a slot the priority picks need), or null. A card with a
         /// warning is greyed out (<see cref="ContentOpacity"/>) except for the warning itself.</summary>
         public string WarnText { get; set; }
@@ -304,7 +286,7 @@ namespace VSEvolutionHelper.UI
 
         /// <summary>
         /// A choice, as on the level-up screen, and what it does for your evolutions (the same formulas as the in-game
-        /// card), rated S to F (<see cref="PickRating"/>). With <paramref name="onStage"/> (the same item lying on the stage), a
+        /// card), coloured by how good a pick it is (<see cref="PickRating"/>). With <paramref name="onStage"/> (the same item lying on the stage), a
         /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot. With
         /// <paramref name="takesSlot"/> (a level-up or the pick-any-one grid), a new item that would leave too few slots
         /// for what the priority picks still need gets a warning too.
@@ -385,26 +367,26 @@ namespace VSEvolutionHelper.UI
                 vm.ContentOpacity = 0.4;
             }
 
-            // The rating, as loud as the game's card: S gold, A green, B purple (border, wash, badge), F red and pulsing.
+            // How good a pick it is, as loud as the game's card: pulsing gold for a priority pick, pulsing greens from
+            // vivid to faint for good to decent picks, pulsing red for a warning; the rest as is.
             var rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0);
             vm.Tier = rating.Tier;
-            vm.TierToolTip = rating.Sentence();
             switch (rating.Tier)
             {
-                case PickTier.S: Look(vm, Palette.Gold, Palette.PriorityPanel, "★ PRIORITY"); break;
-                case PickTier.A: Look(vm, Palette.Green, Palette.GreatPanel, "GREAT PICK"); break;
-                case PickTier.B: Look(vm, Palette.Purple, Palette.GoodPanel, "GOOD PICK"); break;
-                case PickTier.F: Look(vm, Palette.WarnPulse, Palette.WarnPanel, null); break;
+                case PickTier.S: Look(vm, Palette.GoldPulse, Palette.PriorityPanel); break;
+                case PickTier.A: Look(vm, Palette.GreatPulse, Palette.GreatPanel); break;
+                case PickTier.B: Look(vm, Palette.GoodPulse, Palette.GoodPanel); break;
+                case PickTier.C: Look(vm, Palette.DecentPulse, Palette.DecentPanel); break;
+                case PickTier.F: Look(vm, Palette.WarnPulse, Palette.WarnPanel); break;
             }
             return vm;
         }
 
-        private static void Look(OptionVM vm, Brush border, Brush background, string verdict)
+        private static void Look(OptionVM vm, Brush border, Brush background)
         {
             vm.BorderBrush = border;
             vm.BorderThickness = new Thickness(2);
             vm.Background = background;
-            vm.VerdictText = verdict;
         }
 
         public static ChipVM Held(CatalogIndex idx, HeldItem h)

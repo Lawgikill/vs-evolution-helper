@@ -35,7 +35,7 @@ namespace EvolutionHelper
             public string Hint;
             public string ShortHint; // just "= Result", when the whole formula is too wide
             public string Priority;
-            /// <summary>S to F (null when cards aren't annotated): the cell's tier letter and colour.</summary>
+            /// <summary>How good a pick it is (null when cards aren't annotated): the cell's colour.</summary>
             public PickRating Rating;
             public int PriorityVersion;
         }
@@ -198,7 +198,7 @@ namespace EvolutionHelper
                         if (hint != item.Hint || priority != item.Priority || !Advice.Same(warnings, item.Warnings) ||
                             !(item.Rating == null ? rating == null : item.Rating.Same(rating)))
                         {
-                            SetLook(item); // takes off the old look (and its letter) first
+                            SetLook(item); // takes off the old look (and its star) first
                             if (tmp != null && item.Name != null)
                             {
                                 Restore(tmp);
