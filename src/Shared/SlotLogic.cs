@@ -133,16 +133,17 @@ namespace EvolutionHelper.Shared
             return result;
         }
 
-        /// <summary>The priority picks without those that are out of reach (see <see cref="OutOfReach"/>).</summary>
-        public static HashSet<string> Reachable(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
-                                                ICollection<string> onStage, SlotLimits limits)
+        /// <summary>The priority picks without those that are out of reach (see <see cref="OutOfReach"/>), keeping the
+        /// whole list for Arma Dio (<see cref="ReachablePicks.All"/>).</summary>
+        public static ReachablePicks Reachable(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
+                                               ICollection<string> onStage, SlotLimits limits)
         {
-            var reachable = new HashSet<string>();
-            if (priorities == null) return reachable;
+            var reachable = new List<string>();
+            if (priorities == null) return new ReachablePicks(reachable, reachable);
             var gone = OutOfReach(idx, priorities, held, onStage, limits);
             foreach (var p in priorities)
                 if (!gone.ContainsKey(p)) reachable.Add(p);
-            return reachable;
+            return new ReachablePicks(reachable, priorities);
         }
 
         /// <summary>

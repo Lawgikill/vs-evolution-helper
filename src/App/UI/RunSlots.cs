@@ -23,9 +23,10 @@ namespace VSEvolutionHelper.UI
         /// <summary>Priority picks out of reach: id → why ("no weapon slot left for Pentagram").</summary>
         public static Dictionary<string, string> OutOfReach { get; private set; } = new Dictionary<string, string>();
 
-        /// <summary>The priority picks that can still be made (all of them outside a run).</summary>
-        public static HashSet<string> Priorities =>
-            new HashSet<string>(PriorityStore.Ids.Where(id => !OutOfReach.ContainsKey(id)));
+        /// <summary>The priority picks that can still be made (all of them outside a run), keeping the whole list for
+        /// Arma Dio.</summary>
+        public static ReachablePicks Priorities =>
+            new ReachablePicks(PriorityStore.Ids.Where(id => !OutOfReach.ContainsKey(id)), PriorityStore.Ids);
 
         public static void Set(CatalogIndex idx, LiveState state, Availability availability)
         {
