@@ -25,7 +25,7 @@ namespace EvolutionHelper.Shared
 
         /// <summary>
         /// S: why it's a priority pick (<see cref="PriorityLogic.Reason"/>: "" for the item itself, else the evolution's
-        /// name). A, B: the name of the evolution it moves forward (the closest, if several). Otherwise null.
+        /// name, or for Arma Dio the passives it could give). A, B: the name of the evolution it moves forward (the closest, if several). Otherwise null.
         /// </summary>
         public string For { get; set; }
 
