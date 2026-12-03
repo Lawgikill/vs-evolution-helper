@@ -13,7 +13,8 @@ namespace EvolutionHelper.Shared
     /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
     /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
     /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), a new item that would complete an
-    /// evolution with what's in your inventory and what's lying on the stage is a C instead (see <see cref="OnPage"/>).
+    /// evolution with what's in your inventory and what's lying on the stage is a C instead, and so is a passive (new or
+    /// another level) whose weapon you hold or is lying on the stage (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
@@ -32,6 +33,10 @@ namespace EvolutionHelper.Shared
         /// <summary>A new item (D) that would complete an evolution with pieces in your inventory or lying on the stage
         /// (free to pick up): a C on a page with nothing better.</summary>
         public bool Completable { get; set; }
+
+        /// <summary>A passive (D), new or another level, whose weapon you hold or is lying on the stage (an evolution
+        /// that isn't made yet): a C on a page with nothing better too.</summary>
+        public bool Pairs { get; set; }
 
         /// <summary>
         /// Rates taking <paramref name="offered"/>. <paramref name="warned"/>: a warning applies (F). Items lying on the
@@ -56,7 +61,7 @@ namespace EvolutionHelper.Shared
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
                     if (completes == null && AllPieces(hint, onStage)) completes = hint.View.Name;
                 }
-                return new PickRating { Tier = PickTier.D, For = completes, Completable = completes != null };
+                return new PickRating { Tier = PickTier.D, For = completes, Completable = completes != null, Pairs = PairsWithWeapon(idx, offered, held, onStage) };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -69,7 +74,32 @@ namespace EvolutionHelper.Shared
                 if (toward == null) toward = hint.View.Name;
             }
             if (toward != null) return new PickRating { Tier = PickTier.B, For = toward };
-            return new PickRating { Tier = idx.IsPassive(offered) ? PickTier.D : PickTier.C };
+            if (idx.IsPassive(offered)) return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage) };
+            return new PickRating { Tier = PickTier.C };
+        }
+
+        /// <summary>
+        /// <paramref name="passive"/> is in an evolution you haven't made yet whose weapons you hold or are lying on the
+        /// stage (Pummarola with Garlic, for Soul Eater). False for a weapon.
+        /// </summary>
+        private static bool PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage)
+        {
+            if (!idx.IsPassive(passive)) return false;
+            var completed = EvolutionLogic.CompletedResults(idx, held);
+            foreach (var recipe in idx.RecipesUsing(passive))
+            {
+                if (completed.Contains(recipe.Result) || (held != null && held.ContainsKey(recipe.Result))) continue;
+                bool anyWeapon = false, allThere = true;
+                foreach (var ingredient in recipe.Ingredients)
+                {
+                    if (ingredient == passive || idx.IsPassive(ingredient)) continue;
+                    anyWeapon = true;
+                    bool there = (held != null && held.ContainsKey(ingredient)) || (onStage != null && onStage.Contains(ingredient));
+                    if (!there) { allThere = false; break; }
+                }
+                if (anyWeapon && allThere) return true;
+            }
+            return false;
         }
 
         /// <summary>You hold every other piece of the evolution (or could pick the rest up on the stage).</summary>
@@ -83,14 +113,15 @@ namespace EvolutionHelper.Shared
         private static bool Have(Part part, ICollection<string> onStage) =>
             part.State != PartState.Missing || (onStage != null && onStage.Contains(part.Id));
 
-        public bool Same(PickRating other) => other != null && other.Tier == Tier && other.For == For && other.Completable == Completable;
+        public bool Same(PickRating other) =>
+            other != null && other.Tier == Tier && other.For == For && other.Completable == Completable && other.Pairs == Pairs;
 
         /// <summary>
         /// The tier among the other choices on the same page (a level-up, the Arma Dio grid): when none of them is above
-        /// D (red ones don't count), a <see cref="Completable"/> new item is a C. <paramref name="nothingBetter"/> comes
-        /// from <see cref="NothingAbovePlain"/>.
+        /// D (red ones don't count), a <see cref="Completable"/> new item, or a passive that <see cref="Pairs"/> with a
+        /// weapon, is a C. <paramref name="nothingBetter"/> comes from <see cref="NothingAbovePlain"/>.
         /// </summary>
-        public PickTier OnPage(bool nothingBetter) => nothingBetter && Tier == PickTier.D && Completable ? PickTier.C : Tier;
+        public PickTier OnPage(bool nothingBetter) => nothingBetter && Tier == PickTier.D && (Completable || Pairs) ? PickTier.C : Tier;
 
         /// <summary>No choice on the page is rated above D (S, A, B or C).</summary>
         public static bool NothingAbovePlain(IEnumerable<PickRating> page)
