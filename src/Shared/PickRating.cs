@@ -7,10 +7,11 @@ namespace EvolutionHelper.Shared
 {
     /// <summary>
     /// How good a pick is, best first. Only for ordering and colour: it's never shown as a grade. S: a priority pick.
-    /// A: moves an evolution forward and you'd hold every piece of it. B: moves an evolution forward, but a piece is
-    /// still missing. C: a weapon that moves no evolution forward. D: anything else. F: there's a warning against
-    /// taking it (lying on the stage, a slot something else still needs). Only evolutions whose other pieces can still
-    /// show up this run count: a passive whose weapons are all locked is a D.
+    /// A, B and C are another level of something you hold, which always beats a new item: A, it moves an evolution
+    /// forward and you hold every piece of it; B, it moves an evolution forward, but a piece is still missing; C, a
+    /// weapon whose level moves no evolution forward. D: anything else, every new item included. F: there's a warning
+    /// against taking it (lying on the stage, a slot something else still needs). Only evolutions whose other pieces
+    /// can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
     public enum PickTier { S, A, B, C, D, F }
 
@@ -36,9 +37,12 @@ namespace EvolutionHelper.Shared
             if (idx == null || offered == null) return new PickRating { Tier = PickTier.D };
             var reason = PriorityLogic.Reason(idx, priorities, offered, held);
             if (reason != null) return new PickRating { Tier = PickTier.S, For = reason };
+            // Something you already hold comes before anything new.
+            if (held == null || !held.ContainsKey(offered)) return new PickRating { Tier = PickTier.D };
 
-            // Best first: the first one you'd hold every piece of, else the closest. (HintsFor leaves out evolutions
-            // whose other pieces can't show up this run: locked, banished, no slot left.)
+            // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
+            // hold every piece of, else the closest. (HintsFor leaves out evolutions whose other pieces can't show up
+            // this run: locked, banished, no slot left.)
             string toward = null;
             foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
             {
@@ -49,7 +53,7 @@ namespace EvolutionHelper.Shared
             return new PickRating { Tier = idx.IsPassive(offered) ? PickTier.D : PickTier.C };
         }
 
-        /// <summary>Taking it, you'd hold every piece of the evolution (or could pick the rest up on the stage).</summary>
+        /// <summary>You hold every other piece of the evolution (or could pick the rest up on the stage).</summary>
         private static bool AllPieces(OptionHint hint, ICollection<string> onStage)
         {
             foreach (var part in hint.Others)

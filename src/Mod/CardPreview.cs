@@ -41,12 +41,12 @@ namespace EvolutionHelper
         /// <summary>One card per kind of pick, best first (the column runs off a 1080p screen after about six cards).</summary>
         private static readonly (string Name, string Description)[] Samples =
         {
-            ("Crown", "Gains 8% more experience."),          // gold, if it's a priority pick in the companion
+            ("Crown", "Gains 8% more experience."),          // gold, if it's a priority pick in the companion (else plain: new)
             ("Whip", "Base Damage up by 5."),                 // bright green: Hollow Heart is held
-            // Softer green, and too long to leave room for a full-size hint: exercises the last-resort path.
+            ("King Bible", "Orbits around the character."),   // softer green: Spellbinder is missing
+            ("Cherry Bomb", "Bounces around, then explodes."), // faint green: held, in no evolution
+            // Plain: a new item. Too long to leave room for a full-size hint: exercises the last-resort path.
             ("Clock Lancet", "Chance to freeze enemies in time. Frozen enemies take extra damage and move slower for a while after thawing."),
-            ("Cherry Bomb", "Bounces around, then explodes."), // faint green: a weapon in no evolution
-            ("Hollow Heart", "Max Health up by 20%."),        // plain, unless an evolution that needs it maxed is unlocked
             // Red: lying on the stage. Its partner isn't held either: shows a missing ingredient that must be maxed.
             ("Spinach", "Raises inflicted damage by 10%."),
             ("Runetracer", "Passes through enemies, bounces around."), // red: the slot warning
@@ -119,6 +119,7 @@ namespace EvolutionHelper
             {
                 Held(idx, "Whip", 5), Held(idx, "Hollow Heart", 1), Held(idx, "Magic Wand", 1), Held(idx, "Empty Tome", 1),
                 Held(idx, "King Bible", 3), Held(idx, "Garlic", 2), Held(idx, "Santa Water", 2), Held(idx, "Umbra", 1),
+                Held(idx, "Cherry Bomb", 1),
             }.Where(h => h != null));
 
             _root = new GameObject("EvolutionHelper.CardPreview");

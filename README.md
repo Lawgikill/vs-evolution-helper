@@ -12,17 +12,17 @@
   - `Whip 5/8 + Hollow Heart = Bloody Tear`: the result is gold when this choice gives you every ingredient, so only leveling is left.
   - `Spinach + Fire Wand · max = Hellfire`: what's still missing (red, with `· max` if it must be maxed), what you have (green) and what needs levels (yellow).
   - Only evolutions whose other items can still show up in this run (unlocked, not banished or sealed, allowed for this stage and character, with a slot free for them).
-  - **Good picks glow green**, brighter and faster the better the pick:
-    - Brightest: it moves an evolution forward and you'd hold every piece of it (`Whip 5/8 + Hollow Heart`).
-    - Softer: it moves an evolution forward, but a piece is still missing (leveling Fire Wand without Spinach, or a passive whose weapon is unlocked but not yours yet).
-    - Faint: a weapon that moves no evolution forward.
-    - Anything else (say, a passive whose weapons are all still locked) looks as the game draws it. An item lying on the stage counts as one you have: Spinach with a Fire Wand on the stage glows brightest.
+  - **Leveling what you hold glows green**, brighter and faster the better the pick:
+    - Brightest: the level moves an evolution forward and you hold every piece of it (`Whip 5/8 + Hollow Heart`).
+    - Softer: it moves an evolution forward, but a piece is still missing (leveling Fire Wand without Spinach).
+    - Faint: a weapon whose level moves no evolution forward (its partner is locked, say).
+    - New items, and anything else, look as the game draws them: another level of a weapon you hold always comes first, unless the new item is a priority pick. A piece lying on the stage counts as one you have: leveling Fire Wand with a Spinach on the stage glows brightest.
   - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
   - **Items lying on the stage**: a card offering one as a new item says "ON THIS STAGE: pick it up there instead". Picked up on the stage, it doesn't use one of your slots, so the level-up can go to something else. Priority picks are exempt.
   - **Slots you still need**: you can only carry so many weapons and passives (6 of each, usually). When the free slots are down to what your priority picks still need (say, the last weapon slot, and Gorgeous Moon still needs Pentagram), any other new weapon says "LAST WEAPON SLOT: keep it for Pentagram (Gorgeous Moon)". The same goes for what the weapons and passives you hold need to evolve: with 6 weapons and no passives, every passive slot is spoken for, so a passive that evolves none of your weapons says "6 PASSIVE SLOTS LEFT: keep them for Hollow Heart, Empty Tome, Bracer +3 more". Priority picks come first, and an item lying on the stage counts as one you have. Once a priority pick can't be made anymore, its ingredients stop lighting up.
   - **Cards with a warning** are greyed out and pulse red, so the warning is the one thing that stays sharp.
-  - **The Arma Dio / Candybox grid** gets the same treatment: each item shows what it evolves into (`= Bloody Tear`, gold when it completes the recipe) and is coloured the same way: priority picks gold, good picks green, and items with a warning greyed out and pulsing red. The companion's Live tab lists every option with its full formulas, best first (the grid points you there while the companion is open).
+  - **The Arma Dio / Candybox grid** gets the same treatment: each item shows what it evolves into (`= Bloody Tear`, gold when it completes the recipe) and is coloured the same way: priority picks gold, another level of what you hold green, and items with a warning greyed out and pulsing red. The companion's Live tab lists every option with its full formulas, best first (the grid points you there while the companion is open).
 - **A minimap** in the top-right corner while you play: a small copy of the pause screen's map, once you have the map (the Milky Way Map relic). Press **M** to show or hide it; its **+** and **−** buttons zoom. Its size, opacity and zoom are on the companion's **Minimap** tab.
 - **A quick pause**: press **P** (or the Pause key) to freeze the run where it is, without the pause screen; press it again to carry on. The companion's Live tab has a **Pause game** button that does the same.
 - **A companion window** you can keep next to the game (or on a second monitor):

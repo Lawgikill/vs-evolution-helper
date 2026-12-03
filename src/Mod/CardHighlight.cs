@@ -32,9 +32,9 @@ namespace EvolutionHelper
 
     /// <summary>
     /// Makes a card loud. A priority pick gets a pulsing gold layer over the card's background (above the game's
-    /// background, below its text and icons, never catching clicks) and a gold star before the name. A good pick gets a
-    /// pulsing green layer instead: brightest and fastest when you'd hold every piece of an evolution, softer when a
-    /// piece is still missing, faint for a weapon that moves no evolution forward. A warned card gets a fast-blinking
+    /// background, below its text and icons, never catching clicks) and a gold star before the name. Another level of
+    /// something you hold gets a pulsing green layer instead: brightest and fastest when it moves forward an evolution
+    /// you hold every piece of, softer when a piece is still missing, faint for a weapon whose level moves none forward. A warned card gets a fast-blinking
     /// red layer, and its icon and name are greyed out (the card's text fades too, see <see cref="RichText.Fade"/>), so
     /// only the warning stays sharp. The layer and the fading are our own objects, so turning them off leaves the game's
     /// card exactly as it was.
