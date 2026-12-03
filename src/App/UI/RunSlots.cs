@@ -38,16 +38,17 @@ namespace VSEvolutionHelper.UI
             Shut = live ? SlotLogic.Shut(idx, _held, StageItems.Ids, Limits) : new HashSet<string>();
         }
 
-        /// <summary>Taking <paramref name="offered"/> would leave too few slots for what the priority picks still need.</summary>
+        /// <summary>Taking <paramref name="offered"/> would leave too few slots for what the priority picks, or the
+        /// weapons and passives you hold, still need (see <see cref="SlotLogic.Warning"/>).</summary>
         public static SlotWarning Warning(string offered) =>
             _idx == null ? null : SlotLogic.Warning(_idx, offered, _held, StageItems.Ids, Priorities, Limits, _availability);
 
-        /// <summary>"Last weapon slot: keep it for Pentagram (Gorgeous Moon)" when the priority picks need every free
-        /// slot of a kind (null if not), for the build's Weapons / Passives line.</summary>
+        /// <summary>"Last weapon slot: keep it for Pentagram (Gorgeous Moon)" when the priority picks and what your
+        /// build needs to evolve take every free slot of a kind (null if not), for the build's Weapons / Passives line.</summary>
         public static string Squeeze(bool passive)
         {
             if (_idx == null) return null;
-            var w = SlotLogic.Squeeze(_idx, _held, StageItems.Ids, Priorities, Limits, _availability, passive);
+            var w = SlotLogic.Squeeze(_idx, _held, StageItems.Ids, Priorities, Limits, _availability, passive, build: true);
             return w == null ? null : SlotLogic.Sentence(_idx, w);
         }
 

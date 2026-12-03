@@ -109,7 +109,8 @@ namespace VSEvolutionHelper.Views
             return count == null ? what : what + " " + count;
         }
 
-        /// <summary>"  ·  Last weapon slot: keep it for Pentagram (Gorgeous Moon)" when the priority picks need every free slot.</summary>
+        /// <summary>"  ·  Last weapon slot: keep it for Pentagram (Gorgeous Moon)" when the priority picks and
+        /// what your build needs to evolve take every free slot.</summary>
         private static string SlotNote(bool passive)
         {
             var squeeze = RunSlots.Squeeze(passive);

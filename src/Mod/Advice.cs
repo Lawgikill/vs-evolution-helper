@@ -53,7 +53,7 @@ namespace EvolutionHelper
             SlotLogic.Reachable(idx, PriorityPicks.Ids, held, FloorItems.CurrentIds, Limits(player));
 
         /// <summary>Why not to take <paramref name="offered"/>, if anything: it's lying on the stage, and/or it would take
-        /// a slot the priority picks still need.</summary>
+        /// a slot the priority picks (or, when slots run short, the weapons and passives you hold) still need.</summary>
         public static List<Warning> For(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, CharacterController player,
                                         HashSet<string> priorities, Availability availability)
         {

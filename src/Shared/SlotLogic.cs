@@ -146,54 +146,115 @@ namespace EvolutionHelper.Shared
         }
 
         /// <summary>
-        /// Whether taking <paramref name="offered"/> as a new item would leave too few slots of its kind for what the
-        /// priority picks still need. Null if not: it's held already, it's wanted itself, there's room to spare, or the
-        /// limits aren't known. Picks that are out of reach already don't count (nothing would change for them).
+        /// Whether taking <paramref name="offered"/> as a new item would leave too few slots of its kind for what's still
+        /// needed. First the priority picks: anything that isn't for one of them is warned about when they need every
+        /// free slot. Then your build: when the priority picks and what the weapons and passives you hold need to evolve
+        /// take every free slot, anything that doesn't evolve something you have (or something lying on the stage) is
+        /// warned about. Null if not: it's held already, it's wanted itself, there's room to spare, or the limits aren't
+        /// known. Picks that are out of reach already don't count (nothing would change for them).
         /// </summary>
         public static SlotWarning Warning(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, ICollection<string> onStage,
                                           ICollection<string> priorities, SlotLimits limits, Availability availability = null)
         {
-            if (idx == null || offered == null || priorities == null || priorities.Count == 0) return null;
+            if (idx == null || offered == null) return null;
             if (held != null && held.ContainsKey(offered)) return null;
             if (idx.IsResult(offered)) return null;
-            if (PriorityLogic.Reason(idx, priorities, offered, held) != null) return null;
-            return Squeeze(idx, held, onStage, priorities, limits, availability, idx.IsPassive(offered));
+            if (PriorityLogic.Reason(idx, priorities, offered, held) != null) return null; // wanted itself
+            bool passive = idx.IsPassive(offered);
+            // The priority picks come first: even something that evolves what you hold mustn't take their slot.
+            var forPicks = Squeeze(idx, held, onStage, priorities, limits, availability, passive, build: false);
+            if (forPicks != null) return forPicks;
+            if (Evolves(idx, offered, held, onStage, availability)) return null;
+            return Squeeze(idx, held, onStage, priorities, limits, availability, passive, build: true);
         }
 
         /// <summary>
-        /// Whether the priority picks need every free slot of a kind, so that anything else new of that kind would leave
-        /// one of them out. Null if there's room to spare (or no free slot, or the limits aren't known).
+        /// Whether what's still needed takes every free slot of a kind, so that anything else new of that kind would leave
+        /// something out. Needed: what the priority picks still need, and with <paramref name="build"/> also what the
+        /// weapons and passives you hold need to evolve (for each, the evolution that needs the fewest new items). Null
+        /// if there's room to spare (or no free slot, or the limits aren't known).
         /// </summary>
         public static SlotWarning Squeeze(CatalogIndex idx, IDictionary<string, HeldItem> held, ICollection<string> onStage,
-                                          ICollection<string> priorities, SlotLimits limits, Availability availability, bool passive)
+                                          ICollection<string> priorities, SlotLimits limits, Availability availability, bool passive,
+                                          bool build = false)
         {
-            if (idx == null || priorities == null || priorities.Count == 0) return null;
+            if (idx == null) return null;
             int free = Free(idx, held, limits, passive);
             if (free <= 0) return null;
 
             var warning = new SlotWarning { Passive = passive, Free = free };
-            foreach (var root in priorities)
+            if (priorities != null)
+                foreach (var root in priorities)
+                    Add(warning, idx, root, Needs(idx, root, held, onStage, availability), free);
+            if (build && held != null)
             {
-                var needs = Needs(idx, root, held, onStage, availability);
-                if (needs == null) continue;
-                var kind = OfKind(idx, needs, passive);
-                if (kind.Count == 0 || kind.Count > free) continue;
-                foreach (var item in kind)
+                // Each weapon or passive you hold that can still evolve: its cheapest evolution. Of equally cheap ones,
+                // the one whose partner is counted already (Crown with the Pentagram Gorgeous Moon needs), then one
+                // with base-game partners (Clover with Cross, not with a DLC weapon).
+                var completed = EvolutionLogic.CompletedResults(idx, held);
+                foreach (var id in held.Keys)
                 {
-                    if (warning.Items.Contains(item)) continue;
-                    warning.Items.Add(item);
-                    warning.For[item] = root;
+                    string bestResult = null;
+                    List<string> best = null;
+                    int bestFresh = 0, bestDlc = 0;
+                    foreach (var recipe in idx.RecipesUsing(id))
+                    {
+                        if (completed.Contains(recipe.Result) || held.ContainsKey(recipe.Result)) continue;
+                        var needs = Needs(idx, recipe.Result, held, onStage, availability);
+                        if (needs == null) continue;
+                        int fresh = 0, dlc = 0;
+                        foreach (var n in needs)
+                        {
+                            if (idx.IsPassive(n) == passive && !warning.Items.Contains(n)) fresh++;
+                            var item = idx.Item(n);
+                            if (item != null && item.Group != null && item.Group != "BASE") dlc++;
+                        }
+                        bool better = best == null
+                            || needs.Count < best.Count
+                            || (needs.Count == best.Count && (fresh < bestFresh || (fresh == bestFresh && dlc < bestDlc)));
+                        if (!better) continue;
+                        best = needs; bestResult = recipe.Result; bestFresh = fresh; bestDlc = dlc;
+                    }
+                    if (best != null) Add(warning, idx, bestResult, best, free);
                 }
             }
             // After taking it, free - 1 slots: enough for everything still needed?
-            return warning.Items.Count >= free ? warning : null;
+            return warning.Items.Count > 0 && warning.Items.Count >= free ? warning : null;
+        }
+
+        /// <summary>Counts what <paramref name="root"/> needs of the warning's kind (unless that's more than is free:
+        /// then it's out of reach anyway).</summary>
+        private static void Add(SlotWarning warning, CatalogIndex idx, string root, List<string> needs, int free)
+        {
+            if (needs == null) return;
+            var kind = OfKind(idx, needs, warning.Passive);
+            if (kind.Count == 0 || kind.Count > free) return;
+            foreach (var item in kind)
+            {
+                if (warning.Items.Contains(item)) continue;
+                warning.Items.Add(item);
+                warning.For[item] = root;
+            }
+        }
+
+        /// <summary>Taking <paramref name="offered"/> moves an evolution forward together with something you hold, or
+        /// something lying on the stage (free to pick up).</summary>
+        public static bool Evolves(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                   Availability availability = null)
+        {
+            if (idx == null || offered == null) return false;
+            foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
+                foreach (var part in hint.Others)
+                    if (part.State != PartState.Missing || (onStage != null && onStage.Contains(part.Id))) return true;
+            return false;
         }
 
         /// <summary>"LAST WEAPON SLOT" or "2 WEAPON SLOTS LEFT".</summary>
         public static string Headline(SlotWarning w) =>
             w.Free == 1 ? $"LAST {Kind(w.Passive).ToUpperInvariant()} SLOT" : $"{w.Free} {Kind(w.Passive).ToUpperInvariant()} SLOTS LEFT";
 
-        /// <summary>"keep it for Pentagram (Gorgeous Moon)", or "keep them for Pentagram and Peachone".</summary>
+        /// <summary>"keep it for Pentagram (Gorgeous Moon)", "keep it for Empty Tome or Pummarola", "keep them for
+        /// Hollow Heart, Empty Tome, Pummarola +3 more".</summary>
         public static string Detail(CatalogIndex idx, SlotWarning w)
         {
             if (w.Items.Count == 1)
@@ -222,11 +283,14 @@ namespace EvolutionHelper.Shared
             return list;
         }
 
+        /// <summary>"A and B", "A, B or C"; past three, "A, B, C +2 more" (keeps the warning short).</summary>
         private static string Names(CatalogIndex idx, List<string> ids, string last)
         {
+            const int Shown = 3;
             var names = new List<string>();
             foreach (var id in ids) names.Add(idx.NameOf(id));
             if (names.Count <= 1) return names.Count == 1 ? names[0] : "";
+            if (names.Count > Shown) return string.Join(", ", names.GetRange(0, Shown)) + $" +{names.Count - Shown} more";
             return string.Join(", ", names.GetRange(0, names.Count - 1)) + last + names[names.Count - 1];
         }
     }
