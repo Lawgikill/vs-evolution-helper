@@ -9,8 +9,10 @@ namespace EvolutionHelper.Shared
     /// How good a pick is, best first. Only for ordering and colour: it's never shown as a grade. S: a priority pick.
     /// A, B and C are another level of something you hold, which beats a new item: A, it moves an evolution forward and
     /// you hold every piece of it; B, it moves an evolution forward, but a piece is still missing; C, a weapon whose
-    /// level moves no evolution forward. A new item is only an A when every other piece of an evolution is in your
-    /// inventory and done (Hollow Heart once Whip is at level 8). D: anything else, other new items included.
+    /// level moves no evolution forward. A new item is only an A when taking it makes an evolution ready for the next
+    /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
+    /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
+    /// included.
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
@@ -38,12 +40,13 @@ namespace EvolutionHelper.Shared
             if (idx == null || offered == null) return new PickRating { Tier = PickTier.D };
             var reason = PriorityLogic.Reason(idx, priorities, offered, held);
             if (reason != null) return new PickRating { Tier = PickTier.S, For = reason };
-            // Something you already hold comes before anything new, unless the new item finishes a set: every other
-            // piece in your inventory and at the level it needs (not just lying on the stage).
+            // Something you already hold comes before anything new, unless taking the new item makes an evolution
+            // ready for the next chest (every other piece in your inventory and done, not just lying on the stage, and
+            // the item itself needing no more levels).
             if (held == null || !held.ContainsKey(offered))
             {
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
-                    if (AllDone(hint)) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
+                    if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
                 return new PickRating { Tier = PickTier.D };
             }
 
@@ -65,14 +68,6 @@ namespace EvolutionHelper.Shared
         {
             foreach (var part in hint.Others)
                 if (!Have(part, onStage)) return false;
-            return true;
-        }
-
-        /// <summary>Every other piece is in your inventory, maxed where the evolution needs it maxed.</summary>
-        private static bool AllDone(OptionHint hint)
-        {
-            foreach (var part in hint.Others)
-                if (part.State != PartState.Done) return false;
             return true;
         }
 

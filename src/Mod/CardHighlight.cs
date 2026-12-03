@@ -35,7 +35,7 @@ namespace EvolutionHelper
     /// background, below its text and icons, never catching clicks) and a gold star before the name. Another level of
     /// something you hold gets a pulsing green layer instead: brightest and fastest when it moves forward an evolution
     /// you hold every piece of, softer when a piece is still missing, faint for a weapon whose level moves none forward. A new item glows
-    /// brightest only when every other piece of its evolution is in your inventory and done. A warned card gets a fast-blinking
+    /// brightest only when taking it makes an evolution ready for the next chest. A warned card gets a fast-blinking
     /// red layer, and its icon and name are greyed out (the card's text fades too, see <see cref="RichText.Fade"/>), so
     /// only the warning stays sharp. The layer and the fading are our own objects, so turning them off leaves the game's
     /// card exactly as it was.

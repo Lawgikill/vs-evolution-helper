@@ -16,7 +16,7 @@
     - Brightest: the level moves an evolution forward and you hold every piece of it (`Whip 5/8 + Hollow Heart`).
     - Softer: it moves an evolution forward, but a piece is still missing (leveling Fire Wand without Spinach).
     - Faint: a weapon whose level moves no evolution forward (its partner is locked, say).
-    - A new item glows brightest only when every other piece of its evolution is in your inventory and done: Hollow Heart once your Whip is at level 8.
+    - A new item glows brightest only when taking it makes an evolution ready for the next chest: Hollow Heart once your Whip is at level 8 (but not a new Fire Wand while you hold Spinach: it still needs 8 levels).
     - Other new items, and anything else, look as the game draws them: another level of a weapon you hold comes first, unless the new item is a priority pick. A piece lying on the stage counts as one you have: leveling Fire Wand with a Spinach on the stage glows brightest.
   - **Priority picks** light up: the card turns a pulsing gold with a ★ in its name and a "★ PRIORITY PICK" line. Mark items (say, Crown) as priority picks in the companion: on the Live tab under **Priority picks**, or by right-clicking any item anywhere in the app. Marking an evolution lights up its ingredients until you've made it.
   - When a card's hints don't fit, the cards get a little taller if the level-up panel has room.
