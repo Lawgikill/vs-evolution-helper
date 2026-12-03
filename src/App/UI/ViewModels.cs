@@ -1,8 +1,10 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
 using EvolutionHelper.Shared;
 
 namespace VSEvolutionHelper.UI
@@ -22,7 +24,28 @@ namespace VSEvolutionHelper.UI
         public static readonly Brush Panel = Make(0x1F, 0x1F, 0x28);
         /// <summary>Card background for a priority pick: the panel with a gold wash.</summary>
         public static readonly Brush PriorityPanel = Make(0x3A, 0x33, 0x1E);
+        /// <summary>Card background for a choice with a warning: the panel with a red wash.</summary>
+        public static readonly Brush WarnPanel = Make(0x3A, 0x1E, 0x22);
         public static readonly Brush Transparent = Brushes.Transparent;
+
+        private static SolidColorBrush _warnPulse;
+
+        /// <summary>Red that keeps pulsing, for the border of a choice with a warning. One brush for every card, so a
+        /// card the Live tab re-creates on an update picks up the same beat instead of starting over.</summary>
+        public static Brush WarnPulse
+        {
+            get
+            {
+                if (_warnPulse != null) return _warnPulse;
+                _warnPulse = new SolidColorBrush(Color.FromRgb(0xFF, 0x4A, 0x4A));
+                _warnPulse.BeginAnimation(Brush.OpacityProperty, new DoubleAnimation(1.0, 0.2, new Duration(TimeSpan.FromSeconds(0.55)))
+                {
+                    AutoReverse = true,
+                    RepeatBehavior = RepeatBehavior.Forever,
+                });
+                return _warnPulse;
+            }
+        }
 
         private static Brush Make(byte r, byte g, byte b)
         {
@@ -124,9 +147,13 @@ namespace VSEvolutionHelper.UI
         /// <summary>"Priority pick" or "Priority pick for Bloody Tear"; null if it isn't one.</summary>
         public string PriorityText { get; set; }
         public Visibility PriorityVisibility => PriorityText == null ? Visibility.Collapsed : Visibility.Visible;
-        /// <summary>It's lying on the stage: why to skip it here (null if not).</summary>
-        public string StageText { get; set; }
-        public Visibility StageVisibility => StageText == null ? Visibility.Collapsed : Visibility.Visible;
+        /// <summary>Why not to take it here (lying on the stage, a slot the priority picks need), or null. A card with a
+        /// warning is greyed out (<see cref="ContentOpacity"/>) except for the warning itself.</summary>
+        public string WarnText { get; set; }
+        /// <summary>"ON STAGE · SKIP", "LAST SLOT · SKIP".</summary>
+        public string WarnBadge { get; set; }
+        public Visibility WarnVisibility => WarnText == null ? Visibility.Collapsed : Visibility.Visible;
+        public double ContentOpacity { get; set; } = 1.0;
         public List<HintRowVM> Hints { get; set; } = new List<HintRowVM>();
         public string Empty { get; set; }
         public Visibility EmptyVisibility => Empty == null ? Visibility.Collapsed : Visibility.Visible;
@@ -155,7 +182,9 @@ namespace VSEvolutionHelper.UI
             {
                 chip.Text = p.Name + max;
                 chip.Brush = Palette.Muted;
-                chip.ToolTip = "Can't get this: not unlocked yet, sealed, banished, or not offered in this run";
+                chip.ToolTip = live && RunSlots.Shut.Contains(p.Id)
+                    ? "Can't get this anymore: no slot left for it (unless one lies on the stage)"
+                    : "Can't get this: not unlocked yet, sealed, banished, or not offered in this run";
                 return chip;
             }
             if (!live)
@@ -249,9 +278,12 @@ namespace VSEvolutionHelper.UI
 
         /// <summary>
         /// A choice, as on the level-up screen. With <paramref name="onStage"/> (the same item lying on the stage), a
-        /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot.
+        /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot. With
+        /// <paramref name="takesSlot"/> (a level-up or the pick-any-one grid), a new item that would leave too few slots
+        /// for what the priority picks still need gets a warning too.
         /// </summary>
-        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null, FloorItem onStage = null)
+        public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null,
+                                      FloorItem onStage = null, bool takesSlot = false)
         {
             var vm = new OptionVM { Title = idx.NameOf(offered), Icon = IconStore.For(offered) };
             bool alreadyHeld = held.TryGetValue(offered, out var h);
@@ -298,7 +330,9 @@ namespace VSEvolutionHelper.UI
                 vm.Empty = alreadyHeld ? "Another level doesn't move any evolution forward." : "Not part of an evolution you can still make.";
 
             // Priority picks: as loud as the game's card (gold border, gold wash, badge).
-            var reason = PriorityLogic.Reason(idx, new HashSet<string>(PriorityStore.Ids), offered, held);
+            // Picks that can't be made anymore (no slot left for an ingredient) don't count.
+            var priorities = RunSlots.Priorities;
+            var reason = PriorityLogic.Reason(idx, priorities, offered, held);
             if (reason != null)
             {
                 vm.PriorityText = PriorityLogic.Label(reason);
@@ -307,10 +341,29 @@ namespace VSEvolutionHelper.UI
                 vm.Background = Palette.PriorityPanel;
                 if (vm.Empty != null) vm.Empty = vm.PriorityText + ".";
             }
-            if (onStage != null && FloorLogic.SuggestSkip(idx, offered, held, new[] { offered }, PriorityStore.Ids.ToList()))
+
+            // Reasons not to take it: as loud as the game's card (greyed out, pulsing red, the warning on top).
+            var warnings = new List<string>();
+            string badge = null;
+            if (onStage != null && FloorLogic.SuggestSkip(idx, offered, held, new[] { offered }, priorities))
             {
-                vm.StageText = $"Lying on this stage ({Where(onStage)}): pick it up there instead. That doesn't use a slot, so keep this pick for something else.";
-                vm.BorderBrush = Palette.Red;
+                warnings.Add($"On this stage ({Where(onStage)}): pick it up there instead. That doesn't use a slot, so keep this pick for something else.");
+                badge = "ON STAGE · SKIP";
+            }
+            var slot = takesSlot ? RunSlots.Warning(offered) : null;
+            if (slot != null)
+            {
+                warnings.Add(SlotLogic.Sentence(idx, slot) + ".");
+                if (badge == null) badge = slot.Free == 1 ? "LAST SLOT · SKIP" : "SLOTS · SKIP";
+            }
+            if (warnings.Count > 0)
+            {
+                vm.WarnText = string.Join("\n", warnings);
+                vm.WarnBadge = badge;
+                vm.BorderBrush = Palette.WarnPulse;
+                vm.BorderThickness = new Thickness(2);
+                vm.Background = Palette.WarnPanel;
+                vm.ContentOpacity = 0.4;
             }
             return vm;
         }

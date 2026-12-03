@@ -7,12 +7,15 @@ using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.UI;
 using MelonLoader;
 using UnityEngine;
+using CharacterController = Il2CppVampireSurvivors.Objects.Characters.CharacterController;
 
 namespace EvolutionHelper
 {
     /// <summary>
     /// The grid where you pick any passive (Arma Dio) or base weapon (Candybox): each cell gets one short hint
-    /// under its name ("+ Whip 1/8 = Bloody Tear") and priority picks light up gold, like on the level-up cards.
+    /// under its name ("+ Whip 1/8 = Bloody Tear") and priority picks light up gold, like on the level-up cards. A cell
+    /// with a warning (lying on the stage, a slot the priority picks need) is greyed out and pulses red instead, with the
+    /// warning as its hint.
     /// The cells are small, so only the best evolution is shown, and the hint is left out rather than squeezing the
     /// name if it doesn't fit.
     /// </summary>
@@ -26,6 +29,9 @@ namespace EvolutionHelper
         {
             public WeaponSelectionItemUI Ui;
             public string Id;
+            /// <summary>The game's own name text, before the hint was added.</summary>
+            public string Name;
+            public List<Advice.Warning> Warnings = new();
             public string Hint;
             public string ShortHint; // just "= Result", when the whole formula is too wide
             public string Priority;
@@ -47,35 +53,58 @@ namespace EvolutionHelper
         public static void OnFilled(WeaponSelectionItemUI ui, WeaponType type)
         {
             if (ui == null) return;
-            var item = new Item { Ui = ui, Id = type.ToString(), PriorityVersion = PriorityPicks.Version };
-            if (Mod.AnnotateCards.Value)
-            {
-                var idx = CatalogBuilder.EnsureBuilt();
-                var held = HeldFor(ui);
-                var hints = RichText.CardLines(idx, item.Id, held, GameState.AvailabilityNow(idx, held), FloorItems.CurrentIds);
-                item.Hint = RichText.CompactHint(hints);
-                item.ShortHint = RichText.CompactHint(hints, resultOnly: true);
-                item.Priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, item.Id, held);
-                if (FloorLogic.SuggestSkip(idx, item.Id, held, FloorItems.CurrentIds, PriorityPicks.Ids))
-                {
-                    // Lying on the stage: taking it here would waste the pick (it's free to grab there).
-                    var mark = CardHighlight.HasGlyph(ui._Name, '⚠') ? "⚠ " : "! ";
-                    item.Hint = $"<color={RichText.Red}>{mark}On stage: skip it</color>";
-                    item.ShortHint = $"<color={RichText.Red}>{mark}On stage</color>";
-                }
-            }
+            var item = new Item { Ui = ui, Id = type.ToString(), PriorityVersion = PriorityPicks.Version, Name = ui._Name?.text };
+            Fill(item);
             Items[ui.Pointer] = item;
             Restore(ui._Name);
             Apply(item);
-            CardHighlight.Set(ui.transform, ui._Name, item.Priority != null, ui._BackgroundImage, CardHighlight.Selection);
+            SetLook(item);
         }
 
-        private static Dictionary<string, HeldItem> HeldFor(WeaponSelectionItemUI ui)
+        /// <summary>The cell's hint, priority and warnings, for what you hold now.</summary>
+        private static void Fill(Item item)
+        {
+            item.Hint = item.ShortHint = item.Priority = null;
+            item.Warnings = new List<Advice.Warning>();
+            if (!Mod.AnnotateCards.Value) return;
+            var idx = CatalogBuilder.EnsureBuilt();
+            var player = PlayerFor(item.Ui);
+            var held = GameState.HeldMap(player);
+            var availability = GameState.AvailabilityNow(idx, held);
+            var hints = RichText.CardLines(idx, item.Id, held, availability, FloorItems.CurrentIds);
+            item.Hint = RichText.CompactHint(hints);
+            item.ShortHint = RichText.CompactHint(hints, resultOnly: true);
+            var priorities = Advice.Priorities(idx, held, player);
+            item.Priority = PriorityLogic.Reason(idx, priorities, item.Id, held);
+            item.Warnings = Advice.For(idx, item.Id, held, player, priorities, availability);
+            if (item.Warnings.Count > 0)
+            {
+                // The warning replaces the formula: it's what matters for this cell.
+                var w = item.Warnings[0];
+                var mark = CardHighlight.HasGlyph(item.Ui._Name, '⚠') ? "⚠ " : "! ";
+                item.Hint = $"<color={RichText.Red}><b>{mark}{w.Cell}</b></color>";
+                item.ShortHint = $"<color={RichText.Red}><b>{mark}{w.Short}</b></color>";
+            }
+        }
+
+        private static void SetLook(Item item)
+        {
+            var ui = item.Ui;
+            var look = item.Warnings.Count > 0 ? CardLook.Warning : item.Priority != null ? CardLook.Priority : CardLook.Plain;
+            CardHighlight.Set(ui.transform, ui._Name, look, ui._BackgroundImage, CardHighlight.Selection, new[]
+            {
+                ui._Icon != null ? ui._Icon.gameObject : null,
+                ui._WeaponFrame != null ? ui._WeaponFrame.gameObject : null,
+                ui._Description != null ? ui._Description.gameObject : null,
+            });
+        }
+
+        private static CharacterController PlayerFor(WeaponSelectionItemUI ui)
         {
             var page = ui._page != null ? ui._page.TryCast<WeaponSelectionPage>() : null;
             var player = page != null ? page.GetCharacterControllingUi() : null;
             if (player == null) player = GameState.MainPlayer();
-            return GameState.HeldMap(player);
+            return player;
         }
 
         /// <summary>
@@ -89,6 +118,8 @@ namespace EvolutionHelper
             if (tmp == null || item.Hint == null) return;
             var name = tmp.text ?? string.Empty;
             if (name.Contains(Marker)) return;
+            // A warned cell is greyed out: its name fades, the warning under it doesn't.
+            var shownName = item.Warnings.Count > 0 ? RichText.Fade(name) : name;
 
             var key = tmp.Pointer;
             var rt = tmp.rectTransform;
@@ -113,7 +144,7 @@ namespace EvolutionHelper
                 foreach (var hintSize in HintSizes)
                 {
                     if (hintSize > size) continue;
-                    var candidate = $"{name}<size={hintSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}>\n{Marker}{hint}</link></size>";
+                    var candidate = $"{shownName}<size={hintSize.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture)}>\n{Marker}{hint}</link></size>";
                     tmp.text = candidate;
                     tmp.ForceMeshUpdate(false, false);
                     int lines = tmp.textInfo != null ? tmp.textInfo.lineCount : 99;
@@ -122,7 +153,7 @@ namespace EvolutionHelper
             }
             if (chosen == null) rt.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, original.Height);
             // Doesn't fit: the name alone (the marker keeps it from being tried again every frame).
-            tmp.text = chosen ?? name + Marker + "</link>";
+            tmp.text = chosen ?? shownName + Marker + "</link>";
 
             if (_logged++ < 4)
             {
@@ -154,18 +185,26 @@ namespace EvolutionHelper
                     if (item.Ui == null || item.Ui.WasCollected) { (dead ??= new()).Add(ptr); continue; }
                     if (!item.Ui.gameObject.activeInHierarchy) continue;
                     var tmp = item.Ui._Name;
+                    // Priority picks changed in the companion while the grid is open: hints and looks may change too.
                     if (item.PriorityVersion != PriorityPicks.Version && Mod.AnnotateCards.Value)
                     {
                         item.PriorityVersion = PriorityPicks.Version;
-                        var priority = PriorityLogic.Reason(CatalogBuilder.Index, PriorityPicks.Ids, item.Id, HeldFor(item.Ui));
-                        if (priority != item.Priority)
+                        var (hint, priority, warnings) = (item.Hint, item.Priority, item.Warnings);
+                        Fill(item);
+                        if (hint != item.Hint || priority != item.Priority || !Advice.Same(warnings, item.Warnings))
                         {
-                            item.Priority = priority;
-                            CardHighlight.Set(item.Ui.transform, tmp, priority != null, item.Ui._BackgroundImage, CardHighlight.Selection);
+                            SetLook(item); // takes off the old look (and its star) first
+                            if (tmp != null && item.Name != null)
+                            {
+                                Restore(tmp);
+                                tmp.text = item.Name;
+                                Apply(item);
+                            }
                         }
                     }
                     if (tmp != null && item.Hint != null && !(tmp.text ?? string.Empty).Contains(Marker))
                     {
+                        item.Name = tmp.text; // the game rewrote it
                         Restore(tmp);
                         Apply(item);
                     }

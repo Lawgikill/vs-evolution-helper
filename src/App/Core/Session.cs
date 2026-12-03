@@ -64,7 +64,11 @@ namespace VSEvolutionHelper.Core
             if (!InRun) return EvolutionHelper.Shared.Availability.FromUnlocks(Index, Index.Catalog.Unlocked);
             // Choices on the level-up screen can be taken even if the game holds them out of its store meanwhile.
             var pool = state.Pool == null ? null : state.Pool.Concat(state.Offered ?? new List<string>());
-            return EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), pool, Index.Catalog.Unlocked);
+            var available = EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), pool, Index.Catalog.Unlocked);
+            // Nothing new of a kind whose slots are all taken can come (except what's lying on the stage).
+            var onStage = (state.FloorItems ?? new List<FloorItem>()).Where(f => f?.Id != null).Select(f => f.Id).ToList();
+            var limits = new SlotLimits { Weapons = state.MaxWeapons, Passives = state.MaxPassives };
+            return available.Without(Index, SlotLogic.Shut(Index, EvolutionLogic.HeldMap(state.Held), onStage, limits));
         }
 
         private void LoadCachedCatalog()

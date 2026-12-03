@@ -7,45 +7,67 @@ using UnityEngine.UI;
 
 namespace EvolutionHelper
 {
+    /// <summary>How a card should look: as the game draws it, lit up gold (take it) or warned red (don't).</summary>
+    internal enum CardLook { Plain, Priority, Warning }
+
     /// <summary>
-    /// Makes a level-up card loud for a priority pick: a pulsing gold layer over the card's background (above the
-    /// game's background, below its text and icons, never catching clicks) and a gold star before the name.
-    /// The layer is our own object, so turning it off leaves the game's card exactly as it was.
+    /// Makes a card loud. A priority pick gets a pulsing gold layer over the card's background (above the game's
+    /// background, below its text and icons, never catching clicks) and a gold star before the name. A warned card gets
+    /// a faster pulsing red layer, and its icon and name are greyed out (the card's text fades too, see
+    /// <see cref="RichText.Fade"/>), so only the warning stays sharp. The layer and the fading are our own objects, so
+    /// turning them off leaves the game's card exactly as it was.
     /// </summary>
     internal static class CardHighlight
     {
         private const string LayerName = "EvolutionHelper.Priority";
         private static readonly Color Gold = new Color(1f, 0.80f, 0.18f, 1f);
-        private const float AlphaLow = 0.22f, AlphaHigh = 0.55f, Speed = 3.4f;
+        private static readonly Color Red = new Color(0.95f, 0.08f, 0.08f, 1f);
+        /// <summary>What a warned card's greyed-out parts keep of their opacity.</summary>
+        public const float FadedAlpha = 0.4f;
 
         private sealed class Lit
         {
+            public CardLook Look;
             public Image Layer;
             public TMP_Text Name;
             public string Prefix;
             public string Group; // which screen lit it, so closing one screen doesn't switch off another's
+            public List<CanvasGroup> Faded;
         }
 
         public const string LevelUp = "levelup";
         public const string Selection = "selection";
 
         private static readonly Dictionary<IntPtr, Lit> Cards = new();
-        private static bool _loggedGlyphs;
+        /// <summary>The CanvasGroups we added for greying out. Any other is the game's, and never touched.</summary>
+        private static readonly HashSet<IntPtr> OwnGroups = new();
+        private static bool _loggedGlyphs, _loggedGameGroup;
+
+        /// <summary>Light up a card as a priority pick (or turn it off).</summary>
+        public static void Set(Transform card, TMP_Text name, bool on, Image background = null, string group = LevelUp) =>
+            Set(card, name, on ? CardLook.Priority : CardLook.Plain, background, group);
 
         /// <summary>
-        /// Light up a card (or turn it off). <paramref name="card"/> is the card's root object; <paramref name="background"/>
-        /// the game's background image for it, if it has its own object (the layer goes right above that).
+        /// Give a card a look. <paramref name="card"/> is the card's root object; <paramref name="background"/> the game's
+        /// background image for it, if it has its own object (the layer goes right above that); <paramref name="fade"/>
+        /// the parts to grey out for a warning (icon, name and so on).
         /// </summary>
-        public static void Set(Transform card, TMP_Text name, bool on, Image background = null, string group = LevelUp)
+        public static void Set(Transform card, TMP_Text name, CardLook look, Image background, string group, GameObject[] fade = null)
         {
             if (card == null) return;
             var key = card.Pointer;
-            if (!on)
+            if (Cards.TryGetValue(key, out var old))
             {
-                if (Cards.TryGetValue(key, out var old)) { TurnOff(old); Cards.Remove(key); }
-                else TurnOff(new Lit { Layer = FindLayer(card), Name = name, Prefix = PrefixFor(name) });
-                return;
+                if (old.Look == look && old.Group == group) return; // already so
+                TurnOff(old);
+                Cards.Remove(key);
             }
+            else
+            {
+                // A card object the game reuses may still show an earlier look.
+                TurnOff(new Lit { Layer = FindLayer(card), Name = name, Prefix = PrefixFor(name), Faded = Groups(fade, false) });
+            }
+            if (look == CardLook.Plain) return;
 
             var layer = FindLayer(card) ?? CreateLayer(card);
             layer.gameObject.SetActive(true);
@@ -55,9 +77,15 @@ namespace EvolutionHelper
                 index = background.transform.GetSiblingIndex() + 1;
             if (layer.transform.GetSiblingIndex() < index) index--; // moving it down shifts the ones after it
             layer.transform.SetSiblingIndex(index);
-            var lit = new Lit { Layer = layer, Name = name, Prefix = PrefixFor(name), Group = group };
+            var lit = new Lit
+            {
+                Look = look, Layer = layer, Name = name, Group = group,
+                Prefix = look == CardLook.Priority ? PrefixFor(name) : null,
+                Faded = look == CardLook.Warning ? Groups(fade, true) : null,
+            };
             Cards[key] = lit;
             AddStar(lit);
+            Fade(lit);
             Paint(lit);
         }
 
@@ -90,9 +118,11 @@ namespace EvolutionHelper
 
         private static void Paint(Lit lit)
         {
-            float t = (Mathf.Sin(Time.unscaledTime * Speed) + 1f) * 0.5f;
-            var c = Gold;
-            c.a = Mathf.Lerp(AlphaLow, AlphaHigh, t);
+            // Gold breathes slowly; red blinks faster, so the two never read as the same thing.
+            bool warn = lit.Look == CardLook.Warning;
+            float t = (Mathf.Sin(Time.unscaledTime * (warn ? 6f : 3.4f)) + 1f) * 0.5f;
+            var c = warn ? Red : Gold;
+            c.a = warn ? Mathf.Lerp(0.10f, 0.45f, t) : Mathf.Lerp(0.22f, 0.55f, t);
             lit.Layer.color = c;
         }
 
@@ -117,6 +147,41 @@ namespace EvolutionHelper
             return image;
         }
 
+        /// <summary>
+        /// Our CanvasGroup on each part to grey out (added once; at alpha 1 it changes nothing). A part that has a
+        /// CanvasGroup of the game's own isn't greyed out: its alpha is the game's to set.
+        /// </summary>
+        private static List<CanvasGroup> Groups(GameObject[] parts, bool create)
+        {
+            var list = new List<CanvasGroup>();
+            if (parts == null) return list;
+            foreach (var go in parts)
+            {
+                if (go == null || go.WasCollected) continue;
+                var group = go.GetComponent<CanvasGroup>();
+                if (group == null)
+                {
+                    if (!create) continue;
+                    group = go.AddComponent<CanvasGroup>();
+                    OwnGroups.Add(group.Pointer);
+                }
+                else if (!OwnGroups.Contains(group.Pointer))
+                {
+                    if (!_loggedGameGroup) { _loggedGameGroup = true; MelonLogger.Msg($"[card] '{go.name}' has the game's own CanvasGroup: not greyed out"); }
+                    continue;
+                }
+                list.Add(group);
+            }
+            return list;
+        }
+
+        private static void Fade(Lit lit)
+        {
+            if (lit.Faded == null) return;
+            foreach (var g in lit.Faded)
+                if (g != null && !g.WasCollected) g.alpha = FadedAlpha;
+        }
+
         private static void TurnOff(Lit lit)
         {
             if (lit.Layer != null && !lit.Layer.WasCollected) lit.Layer.gameObject.SetActive(false);
@@ -125,6 +190,9 @@ namespace EvolutionHelper
                 var text = lit.Name.text ?? "";
                 if (text.StartsWith(lit.Prefix, StringComparison.Ordinal)) lit.Name.text = text.Substring(lit.Prefix.Length);
             }
+            if (lit.Faded != null)
+                foreach (var g in lit.Faded)
+                    if (g != null && !g.WasCollected) g.alpha = 1f;
         }
 
         private static void AddStar(Lit lit)

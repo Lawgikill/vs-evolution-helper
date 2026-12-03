@@ -543,13 +543,14 @@
     <!-- A priority pick on the Live tab, with a button to remove it -->
     <!-- A priority pick on the Live tab: the standard chip's size and padding (ChipTemplate), gold, with a remove button -->
     <DataTemplate x:Key="PriorityChipTemplate">
+        <!-- Faded and struck through when it can't be made anymore this run (no slot left for an ingredient) -->
         <Border Background="#26FFD24A" BorderBrush="{StaticResource Gold}" BorderThickness="1" CornerRadius="3" Padding="4,1,0,1" Margin="0,2,6,2"
-                Width="{Binding Width}" ToolTip="{Binding ToolTip}">
+                Width="{Binding Width}" ToolTip="{Binding ToolTip}" Opacity="{Binding Opacity}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="✕" Tag="{Binding Id}" Padding="3,0" Margin="0" Background="Transparent" BorderBrush="Transparent"
                         Foreground="{StaticResource Muted}" ToolTip="Remove from priority picks" VerticalAlignment="Center" />
                 <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="18" Height="18" Margin="0,0,4,0" Style="{StaticResource IconImage}" />
-                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextDecorations="{Binding Decorations}" />
             </DockPanel>
         </Border>
     </DataTemplate>
@@ -608,17 +609,20 @@
                             Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding PriorityText}">
                         <TextBlock Text="★ PRIORITY" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
-                    <Border DockPanel.Dock="Right" Visibility="{Binding StageVisibility}" Background="{StaticResource Red}" CornerRadius="3"
-                            Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding StageText}">
-                        <TextBlock Text="ON STAGE · SKIP" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
+                    <Border DockPanel.Dock="Right" Visibility="{Binding WarnVisibility}" Background="{StaticResource Red}" CornerRadius="3"
+                            Padding="6,0" Margin="0,0,10,0" VerticalAlignment="Center" ToolTip="{Binding WarnText}">
+                        <TextBlock Text="{Binding WarnBadge}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
-                    <StackPanel Orientation="Horizontal">
+                    <!-- A choice with a warning is greyed out, all but the warning -->
+                    <StackPanel Orientation="Horizontal" Opacity="{Binding ContentOpacity}">
                         <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>
                 </DockPanel>
-                <TextBlock Text="{Binding StageText}" Foreground="{StaticResource Red}" Visibility="{Binding StageVisibility}" Margin="0,4,0,0" TextWrapping="Wrap" />
-                <ItemsControl ItemsSource="{Binding Hints}">
+                <Border Visibility="{Binding WarnVisibility}" Background="{StaticResource Red}" CornerRadius="3" Padding="8,4" Margin="0,6,0,2">
+                    <TextBlock Text="{Binding WarnText}" Foreground="{StaticResource Dark}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                </Border>
+                <ItemsControl ItemsSource="{Binding Hints}" Opacity="{Binding ContentOpacity}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
                             <DockPanel Margin="0,4,0,0">
@@ -630,7 +634,8 @@
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
-                <TextBlock Text="{Binding Empty}" Foreground="{StaticResource Muted}" Visibility="{Binding EmptyVisibility}" Margin="0,4,0,0" TextWrapping="Wrap" />
+                <TextBlock Text="{Binding Empty}" Foreground="{StaticResource Muted}" Visibility="{Binding EmptyVisibility}" Margin="0,4,0,0" TextWrapping="Wrap"
+                           Opacity="{Binding ContentOpacity}" />
             </StackPanel>
         </Border>
     </DataTemplate>

@@ -38,10 +38,13 @@ namespace VSEvolutionHelper.Views
         {
             var session = _app.Session;
             var status = _app.Status;
-            RenderPriorities();
             // Missing ingredients lying on the stage show in blue (none outside a run).
             var live = session.Connected ? session.State : null;
-            StageItems.Set(live != null && live.InRun ? live.FloorItems : null);
+            bool inRun = live != null && live.InRun && session.Index != null && !session.Index.IsEmpty;
+            StageItems.Set(inRun ? live.FloorItems : null);
+            // Slots: which priority picks can't be made anymore, which choices would take a slot they still need.
+            RunSlots.Set(inRun ? session.Index : null, inRun ? live : null, inRun ? session.Availability() : null);
+            RenderPriorities();
 
             if (!session.Connected)
             {
@@ -77,7 +80,7 @@ namespace VSEvolutionHelper.Views
             var onStage = OnStage(state);
             bool choosing = state.LevelUpOpen && state.Offered != null && state.Offered.Count > 0;
             ChoicesPanel.Visibility = choosing ? Visibility.Visible : Visibility.Collapsed;
-            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o))).ToList() : null;
+            Choices.ItemsSource = choosing ? state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o), takesSlot: true)).ToList() : null;
             RenderFound(idx, state.Found, held, availability);
             RenderPick(idx, state, held, availability, onStage);
             RenderFloor(idx, state, held, availability);
@@ -91,8 +94,26 @@ namespace VSEvolutionHelper.Views
             var passives = heldItems.Where(h => idx.IsPassive(h.Id)).Select(h => Vm.Held(idx, h)).ToList();
             Weapons.ItemsSource = weapons;
             Passives.ItemsSource = passives;
+            WeaponsLabel.Text = SlotLabel("Weapons", false);
+            WeaponsNote.Text = SlotNote(false);
+            PassivesLabel.Text = SlotLabel("Passives", true);
+            PassivesNote.Text = SlotNote(true);
             NoWeapons.Visibility = weapons.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             NoPassives.Visibility = passives.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>"Weapons 5/6" (just "Weapons" if the mod doesn't say how many fit).</summary>
+        private static string SlotLabel(string what, bool passive)
+        {
+            var count = RunSlots.Count(passive);
+            return count == null ? what : what + " " + count;
+        }
+
+        /// <summary>"  ·  Last weapon slot: keep it for Pentagram (Gorgeous Moon)" when the priority picks need every free slot.</summary>
+        private static string SlotNote(bool passive)
+        {
+            var squeeze = RunSlots.Squeeze(passive);
+            return squeeze == null ? "" : "  ·  " + squeeze;
         }
 
         /// <summary>Pause / resume through the mod (the pipe only carries the mod's messages: a command file, see CompanionCommands).</summary>
@@ -133,20 +154,23 @@ namespace VSEvolutionHelper.Views
             // Named by what it offers: Arma Dio's grid is all passives, Candybox's all weapons.
             var what = offered.All(idx.IsPassive) ? "PICK ANY PASSIVE" : offered.All(id => !idx.IsPassive(id)) ? "PICK ANY WEAPON" : "PICK ONE";
             PickHeader.Text = $"{what} ({offered.Count} options)";
-            var priorities = new HashSet<string>(PriorityStore.Ids);
+            var priorities = RunSlots.Priorities;
             var ranked = offered.Distinct()
                 .Select((id, order) => new
                 {
                     Id = id, Order = order,
-                    // Lying on the stage: last among the cards (picked up there, it doesn't use the pick).
-                    Score = FloorLogic.SuggestSkip(idx, id, held, onStage.Keys, priorities) ? 1 : PickScore(idx, id, held, availability, priorities),
+                    // With a warning: last among the cards. Lying on the stage always gets a card (that's worth knowing);
+                    // taking a slot the priority picks need only if it does something (else it's in the line below).
+                    Score = FloorLogic.SuggestSkip(idx, id, held, onStage.Keys, priorities) ? 1
+                        : RunSlots.Warning(id) != null ? Math.Min(1, PickScore(idx, id, held, availability, priorities))
+                        : PickScore(idx, id, held, availability, priorities),
                 })
                 .ToList();
             PickChoices.ItemsSource = ranked.Where(r => r.Score > 0)
                 .OrderByDescending(r => r.Score).ThenBy(r => r.Order)
                 .Select(r =>
                 {
-                    var vm = Vm.Option(idx, r.Id, held, availability, Floor(onStage, r.Id));
+                    var vm = Vm.Option(idx, r.Id, held, availability, Floor(onStage, r.Id), takesSlot: true);
                     vm.CardWidth = Vm.OptionCardWidth; // in columns, like the Grimoire
                     vm.CardMargin = new Thickness(0, 0, 8, 8);
                     return vm;
@@ -164,7 +188,7 @@ namespace VSEvolutionHelper.Views
             bool any = floor != null && floor.Count > 0;
             FloorPanel.Visibility = any ? Visibility.Visible : Visibility.Collapsed;
             if (!any) { FloorChoices.ItemsSource = null; return; }
-            var priorities = new HashSet<string>(PriorityStore.Ids);
+            var priorities = RunSlots.Priorities;
             FloorChoices.ItemsSource = floor
                 .OrderByDescending(f => PriorityLogic.Reason(idx, priorities, f.Id, held) != null)
                 .ThenBy(f => f.OnScreen ? 0 : 1).ThenBy(f => f.Screens)
@@ -225,7 +249,15 @@ namespace VSEvolutionHelper.Views
                 .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(p =>
                 {
-                    p.ToolTip = p.Name + ": " + (idx != null && idx.IsResult(p.Id) ? "its ingredients light up until you've made it" : "lights up every time it's offered");
+                    if (RunSlots.OutOfReach.TryGetValue(p.Id, out var why))
+                    {
+                        // Can't be made anymore this run: faded and struck through, and its ingredients no longer light up.
+                        p.ToolTip = $"{p.Name}: out of reach this run ({why})";
+                        p.Opacity = 0.45;
+                        p.Decorations = TextDecorations.Strikethrough;
+                    }
+                    else
+                        p.ToolTip = p.Name + ": " + (idx != null && idx.IsResult(p.Id) ? "its ingredients light up until you've made it" : "lights up every time it's offered");
                     return p;
                 })
                 .ToList();

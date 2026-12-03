@@ -1,0 +1,233 @@
+using System.Collections.Generic;
+
+// Weapon and passive slots. A new weapon or passive taken at a level-up (or from the Arma Dio / Candybox grid) uses one
+// of a limited number of slots (6 of each, usually). Once they're full nothing new of that kind can come, so a priority
+// pick that still needs one can't be made anymore. Items picked up on the stage don't need a slot.
+// Shared by the mod (the warning on level-up cards and the grid) and the app (the Live tab). Plain loops: the mod's
+// build fails with CS0656 on some lambdas.
+namespace EvolutionHelper.Shared
+{
+    /// <summary>How many weapons and passives the character can carry (0 = not known).</summary>
+    public sealed class SlotLimits
+    {
+        public int Weapons { get; set; }
+        public int Passives { get; set; }
+        public int Of(bool passive) => passive ? Passives : Weapons;
+        public bool Known => Weapons > 0 || Passives > 0;
+    }
+
+    /// <summary>Taking a choice would leave too few slots for what the priority picks still need.</summary>
+    public sealed class SlotWarning
+    {
+        public bool Passive { get; set; }
+        /// <summary>Free slots of that kind before taking it.</summary>
+        public int Free { get; set; }
+        /// <summary>The items the priority picks still need (ids), in the order of the picks.</summary>
+        public List<string> Items { get; set; } = new List<string>();
+        /// <summary>For each needed item, the priority pick it's for.</summary>
+        public Dictionary<string, string> For { get; set; } = new Dictionary<string, string>();
+    }
+
+    public static class SlotLogic
+    {
+        /// <summary>Free slots of a kind, or -1 if the limit isn't known.</summary>
+        public static int Free(CatalogIndex idx, IDictionary<string, HeldItem> held, SlotLimits limits, bool passive)
+        {
+            int max = limits == null ? 0 : limits.Of(passive);
+            if (idx == null || max <= 0) return -1;
+            int used = 0;
+            if (held != null)
+                foreach (var id in held.Keys)
+                    if (idx.IsPassive(id) == passive) used++;
+            return used >= max ? 0 : max - used;
+        }
+
+        /// <summary>
+        /// What can't come anymore because every slot of its kind is taken: weapons (or passives) you don't hold, except
+        /// those lying on the stage. Empty when nothing is full or the limits aren't known.
+        /// </summary>
+        public static HashSet<string> Shut(CatalogIndex idx, IDictionary<string, HeldItem> held, ICollection<string> onStage, SlotLimits limits)
+        {
+            var shut = new HashSet<string>();
+            if (idx == null || limits == null || !limits.Known) return shut;
+            bool weaponsFull = Free(idx, held, limits, false) == 0, passivesFull = Free(idx, held, limits, true) == 0;
+            if (!weaponsFull && !passivesFull) return shut;
+            foreach (var item in idx.Catalog.Items)
+            {
+                var id = item.Id;
+                if (id == null || idx.IsResult(id)) continue;
+                if ((held != null && held.ContainsKey(id)) || (onStage != null && onStage.Contains(id))) continue;
+                if (idx.IsPassive(id) ? passivesFull : weaponsFull) shut.Add(id);
+            }
+            return shut;
+        }
+
+        /// <summary>
+        /// The weapons and passives <paramref name="root"/> still needs that would each take a slot: not held, not lying
+        /// on the stage. An evolution counts the ingredients of the recipe that needs the fewest (and of the evolutions
+        /// it's made from). Empty: nothing more is needed. Null: it can't be made this run anyway.
+        /// </summary>
+        public static List<string> Needs(CatalogIndex idx, string root, IDictionary<string, HeldItem> held,
+                                         ICollection<string> onStage, Availability availability = null)
+        {
+            if (idx == null || root == null) return null;
+            held = held ?? new Dictionary<string, HeldItem>();
+            return NeedsOf(idx, root, held, EvolutionLogic.CompletedResults(idx, held), onStage, availability, new HashSet<string>());
+        }
+
+        private static List<string> NeedsOf(CatalogIndex idx, string id, IDictionary<string, HeldItem> held, HashSet<string> completed,
+                                            ICollection<string> onStage, Availability availability, HashSet<string> visiting)
+        {
+            if (held.ContainsKey(id) || completed.Contains(id)) return new List<string>();
+            if (!idx.IsResult(id))
+            {
+                if (onStage != null && onStage.Contains(id)) return new List<string>();
+                if (availability != null && !availability.CanGet(id)) return null;
+                return new List<string> { id };
+            }
+            if (!visiting.Add(id)) return null; // a recipe loop
+            List<string> best = null;
+            foreach (var recipe in idx.RecipesProducing(id))
+            {
+                var need = new List<string>();
+                bool possible = true;
+                foreach (var ingredient in recipe.Ingredients)
+                {
+                    var sub = NeedsOf(idx, ingredient, held, completed, onStage, availability, visiting);
+                    if (sub == null) { possible = false; break; }
+                    foreach (var s in sub)
+                        if (!need.Contains(s)) need.Add(s);
+                }
+                if (possible && (best == null || need.Count < best.Count)) best = need;
+            }
+            visiting.Remove(id);
+            return best;
+        }
+
+        /// <summary>
+        /// Priority picks that can't be made anymore because they need more weapon or passive slots than are left:
+        /// pick id → why ("no weapon slot left for Pentagram"). Empty when the limits aren't known.
+        /// </summary>
+        public static Dictionary<string, string> OutOfReach(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
+                                                            ICollection<string> onStage, SlotLimits limits)
+        {
+            var result = new Dictionary<string, string>();
+            if (idx == null || priorities == null || limits == null || !limits.Known) return result;
+            foreach (var root in priorities)
+            {
+                var needs = Needs(idx, root, held, onStage);
+                if (needs == null || needs.Count == 0) continue;
+                foreach (var passive in new[] { false, true })
+                {
+                    int free = Free(idx, held, limits, passive);
+                    if (free < 0) continue;
+                    var kind = OfKind(idx, needs, passive);
+                    if (kind.Count <= free) continue;
+                    var names = Names(idx, kind, " and ");
+                    result[root] = free == 0
+                        ? $"no {Kind(passive)} slot left for {names}"
+                        : $"needs {kind.Count} {Kind(passive)} slots ({names}), only {free} left";
+                    break;
+                }
+            }
+            return result;
+        }
+
+        /// <summary>The priority picks without those that are out of reach (see <see cref="OutOfReach"/>).</summary>
+        public static HashSet<string> Reachable(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
+                                                ICollection<string> onStage, SlotLimits limits)
+        {
+            var reachable = new HashSet<string>();
+            if (priorities == null) return reachable;
+            var gone = OutOfReach(idx, priorities, held, onStage, limits);
+            foreach (var p in priorities)
+                if (!gone.ContainsKey(p)) reachable.Add(p);
+            return reachable;
+        }
+
+        /// <summary>
+        /// Whether taking <paramref name="offered"/> as a new item would leave too few slots of its kind for what the
+        /// priority picks still need. Null if not: it's held already, it's wanted itself, there's room to spare, or the
+        /// limits aren't known. Picks that are out of reach already don't count (nothing would change for them).
+        /// </summary>
+        public static SlotWarning Warning(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                          ICollection<string> priorities, SlotLimits limits, Availability availability = null)
+        {
+            if (idx == null || offered == null || priorities == null || priorities.Count == 0) return null;
+            if (held != null && held.ContainsKey(offered)) return null;
+            if (idx.IsResult(offered)) return null;
+            if (PriorityLogic.Reason(idx, priorities, offered, held) != null) return null;
+            return Squeeze(idx, held, onStage, priorities, limits, availability, idx.IsPassive(offered));
+        }
+
+        /// <summary>
+        /// Whether the priority picks need every free slot of a kind, so that anything else new of that kind would leave
+        /// one of them out. Null if there's room to spare (or no free slot, or the limits aren't known).
+        /// </summary>
+        public static SlotWarning Squeeze(CatalogIndex idx, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                          ICollection<string> priorities, SlotLimits limits, Availability availability, bool passive)
+        {
+            if (idx == null || priorities == null || priorities.Count == 0) return null;
+            int free = Free(idx, held, limits, passive);
+            if (free <= 0) return null;
+
+            var warning = new SlotWarning { Passive = passive, Free = free };
+            foreach (var root in priorities)
+            {
+                var needs = Needs(idx, root, held, onStage, availability);
+                if (needs == null) continue;
+                var kind = OfKind(idx, needs, passive);
+                if (kind.Count == 0 || kind.Count > free) continue;
+                foreach (var item in kind)
+                {
+                    if (warning.Items.Contains(item)) continue;
+                    warning.Items.Add(item);
+                    warning.For[item] = root;
+                }
+            }
+            // After taking it, free - 1 slots: enough for everything still needed?
+            return warning.Items.Count >= free ? warning : null;
+        }
+
+        /// <summary>"LAST WEAPON SLOT" or "2 WEAPON SLOTS LEFT".</summary>
+        public static string Headline(SlotWarning w) =>
+            w.Free == 1 ? $"LAST {Kind(w.Passive).ToUpperInvariant()} SLOT" : $"{w.Free} {Kind(w.Passive).ToUpperInvariant()} SLOTS LEFT";
+
+        /// <summary>"keep it for Pentagram (Gorgeous Moon)", or "keep them for Pentagram and Peachone".</summary>
+        public static string Detail(CatalogIndex idx, SlotWarning w)
+        {
+            if (w.Items.Count == 1)
+            {
+                var item = w.Items[0];
+                var root = w.For.TryGetValue(item, out var r) ? r : item;
+                return "keep it for " + idx.NameOf(item) + (root != item ? $" ({idx.NameOf(root)})" : "");
+            }
+            return (w.Free == 1 ? "keep it for " : "keep them for ") + Names(idx, w.Items, w.Free == 1 ? " or " : " and ");
+        }
+
+        /// <summary>"Last weapon slot: keep it for Pentagram (Gorgeous Moon)".</summary>
+        public static string Sentence(CatalogIndex idx, SlotWarning w)
+        {
+            var head = Headline(w);
+            return head.Substring(0, 1) + head.Substring(1).ToLowerInvariant() + ": " + Detail(idx, w);
+        }
+
+        private static string Kind(bool passive) => passive ? "passive" : "weapon";
+
+        private static List<string> OfKind(CatalogIndex idx, List<string> ids, bool passive)
+        {
+            var list = new List<string>();
+            foreach (var id in ids)
+                if (idx.IsPassive(id) == passive) list.Add(id);
+            return list;
+        }
+
+        private static string Names(CatalogIndex idx, List<string> ids, string last)
+        {
+            var names = new List<string>();
+            foreach (var id in ids) names.Add(idx.NameOf(id));
+            if (names.Count <= 1) return names.Count == 1 ? names[0] : "";
+            return string.Join(", ", names.GetRange(0, names.Count - 1)) + last + names[names.Count - 1];
+        }
+    }
+}

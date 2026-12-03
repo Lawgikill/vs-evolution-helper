@@ -132,6 +132,11 @@ namespace VSEvolutionHelper
                     new FloorItem { Id = Id("Armor"), Direction = "↖", Screens = 4 }, // also offered at the demo level-up: "skip it"
                 }.Where(f => f.Id != null).ToList(),
                 Held = held,
+                // Slots (4 weapons and 3 passives held): at the level-up one weapon slot is left, so a new weapon that
+                // isn't wanted gets the slot warning; on the Arma Dio grid the weapons are full (a priority pick that
+                // needs a weapon is out of reach) and one passive slot is left.
+                MaxWeapons = pick ? 4 : 5,
+                MaxPassives = pick ? 4 : 6,
                 LevelUpOpen = !pick && !found && !floor,
                 CanQuickPause = !pick && !found,
                 Minimap = new MinimapState { On = true, Width = 300, Opacity = 0.9f, Zoom = 1, ZoomMin = 0.1f, ZoomMax = 5, Shown = true },

@@ -19,10 +19,15 @@
                 </DockPanel>
 
                 <TextBlock Text="YOUR BUILD" Style="{StaticResource SectionHeader}" Margin="0,10,0,6" />
-                <TextBlock Text="Weapons" Foreground="{StaticResource Muted}" FontSize="11" />
+                <!-- "Weapons 5/6 · Last weapon slot: keep it for Pentagram (Gorgeous Moon)" -->
+                <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap">
+                    <Run x:Name="WeaponsLabel" Text="Weapons" /><Run x:Name="WeaponsNote" Foreground="{StaticResource Red}" FontWeight="SemiBold" />
+                </TextBlock>
                 <ItemsControl x:Name="Weapons" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
                 <TextBlock x:Name="NoWeapons" Text="None yet" Foreground="{StaticResource Muted}" Margin="0,2,0,0" />
-                <TextBlock Text="Passives" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0" />
+                <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Margin="0,6,0,0" TextWrapping="Wrap">
+                    <Run x:Name="PassivesLabel" Text="Passives" /><Run x:Name="PassivesNote" Foreground="{StaticResource Red}" FontWeight="SemiBold" />
+                </TextBlock>
                 <ItemsControl x:Name="Passives" ItemTemplate="{StaticResource ChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
                 <TextBlock x:Name="NoPassives" Text="None yet" Foreground="{StaticResource Muted}" Margin="0,2,0,0" />
 
@@ -64,7 +69,7 @@
             <StackPanel x:Name="PriorityPanel">
                 <TextBlock Text="PRIORITY PICKS" Style="{StaticResource SectionHeader}" Margin="0,16,0,2" />
                 <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                           Text="Items you always want: their level-up cards light up gold in the game whenever they show up. For an evolution, its ingredients light up until you've made it. You can also right-click any item in this app." />
+                           Text="Items you always want: their level-up cards light up gold in the game whenever they show up. For an evolution, its ingredients light up until you've made it. Other new items get a warning when taking them would leave no slot for what these still need. You can also right-click any item in this app." />
                 <ItemsControl x:Name="PriorityList" ItemTemplate="{StaticResource PriorityChipTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
                 <Grid Width="330" HorizontalAlignment="Left" Margin="0,4,0,0" PreviewMouseLeftButtonDown="PriorityBox_PreviewMouseLeftButtonDown">
                     <TextBox x:Name="PriorityAdd" TextChanged="PriorityAdd_TextChanged" PreviewKeyDown="PriorityAdd_PreviewKeyDown" />

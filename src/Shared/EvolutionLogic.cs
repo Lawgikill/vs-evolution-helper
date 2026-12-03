@@ -66,6 +66,15 @@ namespace EvolutionHelper.Shared
             direct.UnionWith(source.Where(idx.IsPassive));
         }
 
+        /// <summary>The same, minus <paramref name="ids"/>: items that can't come anymore (no slot left for them, say).</summary>
+        public Availability Without(CatalogIndex idx, ICollection<string> ids)
+        {
+            if (idx == null || ids == null || ids.Count == 0) return this;
+            var direct = new HashSet<string>(_direct ?? idx.Catalog.Items.Select(i => i.Id));
+            direct.ExceptWith(ids);
+            return new Availability(idx, direct);
+        }
+
         public bool CanGet(string id)
         {
             if (_direct == null || id == null || _direct.Contains(id)) return true;

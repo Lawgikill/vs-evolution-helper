@@ -58,6 +58,9 @@ namespace EvolutionHelper
             state.QuickPaused = QuickPause.Paused;
             state.CanQuickPause = QuickPause.Paused || QuickPause.CanPauseNow(gm);
             state.Held = Held(player);
+            var limits = Advice.Limits(player);
+            state.MaxWeapons = limits.Weapons;
+            state.MaxPassives = limits.Passives;
             state.Character = CharacterName(player);
             state.Stage = StageName(gm);
             try { state.FloorItems = FloorItems.Read(gm, player); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the stage's floor items failed: " + ex.Message); }
@@ -77,7 +80,9 @@ namespace EvolutionHelper
             if (idx == null) return Availability.Everything;
             var pool = Unlocks.Pool();
             if (pool != null && onScreen != null) pool.AddRange(onScreen);
-            return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked);
+            // Nothing new of a kind whose slots are all taken can come (except what's lying on the stage).
+            var shut = SlotLogic.Shut(idx, held, FloorItems.CurrentIds, Advice.Limits(MainPlayer()));
+            return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked).Without(idx, shut);
         }
 
         private static string StageName(Il2CppVampireSurvivors.Framework.GameManager gm)

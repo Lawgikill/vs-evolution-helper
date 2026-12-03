@@ -65,6 +65,9 @@ namespace VSEvolutionHelper.UI
         public string Kind { get; set; }
         public string ToolTip { get; set; }
         public double Width { get; set; } = double.NaN;
+        /// <summary>Faded and struck through when it can't be made anymore this run.</summary>
+        public double Opacity { get; set; } = 1.0;
+        public System.Windows.TextDecorationCollection Decorations { get; set; }
     }
 
     /// <summary>

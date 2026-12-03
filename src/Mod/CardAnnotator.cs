@@ -7,6 +7,8 @@ using Il2CppVampireSurvivors;
 using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.Framework;
 using MelonLoader;
+using UnityEngine;
+using CharacterController = Il2CppVampireSurvivors.Objects.Characters.CharacterController;
 
 namespace EvolutionHelper
 {
@@ -36,8 +38,9 @@ namespace EvolutionHelper
             /// <summary>Null, or why this is a priority pick ("" = the item itself, else the evolution it's for).</summary>
             public string Priority;
             public int PriorityVersion;
-            /// <summary>It's lying on the stage: suggest picking it up there instead (keeps the slot).</summary>
-            public bool OnStage;
+            /// <summary>Reasons not to take it (lying on the stage, a slot the priority picks need): the card is greyed
+            /// out and pulses red, with the warning on top.</summary>
+            public List<Advice.Warning> Warnings = new();
         }
 
         /// <summary>How the game had sized a description before we touched it.</summary>
@@ -67,27 +70,46 @@ namespace EvolutionHelper
             var id = type.ToString();
             List<RichText.CardHint> lines = null;
             string priority = null;
-            bool onStage = false;
+            var warnings = new List<Advice.Warning>();
             if (Mod.AnnotateCards.Value)
             {
                 var idx = CatalogBuilder.EnsureBuilt();
-                var held = HeldFor(ui);
+                var player = PlayerFor(ui);
+                var held = GameState.HeldMap(player);
                 var onScreen = OfferedIds();
                 onScreen.Add(id);
-                lines = RichText.CardLines(idx, id, held, GameState.AvailabilityNow(idx, held, onScreen), FloorItems.CurrentIds);
-                priority = PriorityLogic.Reason(idx, PriorityPicks.Ids, id, held);
-                onStage = FloorLogic.SuggestSkip(idx, id, held, FloorItems.CurrentIds, PriorityPicks.Ids);
+                var availability = GameState.AvailabilityNow(idx, held, onScreen);
+                lines = RichText.CardLines(idx, id, held, availability, FloorItems.CurrentIds);
+                var priorities = Advice.Priorities(idx, held, player);
+                priority = PriorityLogic.Reason(idx, priorities, id, held);
+                warnings = Advice.For(idx, id, held, player, priorities, availability);
             }
             var card = new Card
             {
                 Ui = ui, Index = index, Offered = id, Lines = lines, Description = ui._Description?.text,
-                Priority = priority, PriorityVersion = PriorityPicks.Version, OnStage = onStage,
+                Priority = priority, PriorityVersion = PriorityPicks.Version, Warnings = warnings,
             };
             Cards[ui.Pointer] = card;
             RestoreSizing(ui._Description);
-            if (HasText(card) && !Apply(ui._Description, lines, priority: priority, onStage: onStage)) _pageNeedsRoom = true;
-            CardHighlight.Set(ui.transform, NameText(ui), priority != null, ui._Background);
+            if (HasText(card) && !Apply(ui._Description, lines, priority: priority, warnings: warnings)) _pageNeedsRoom = true;
+            SetLook(card);
         }
+
+        /// <summary>Gold for a priority pick, greyed out and red for a warning, else as the game draws it.</summary>
+        private static void SetLook(Card c)
+        {
+            var look = c.Warnings.Count > 0 ? CardLook.Warning : c.Priority != null ? CardLook.Priority : CardLook.Plain;
+            CardHighlight.Set(c.Ui.transform, NameText(c.Ui), look, c.Ui._Background, CardHighlight.LevelUp, FadeParts(c.Ui));
+        }
+
+        /// <summary>What a warning greys out besides the text: the icon, name, level and "New!".</summary>
+        internal static GameObject[] FadeParts(LevelUpItemUI ui) => new[]
+        {
+            ui._Icon != null ? ui._Icon.gameObject : null,
+            ui._Name != null ? ui._Name.gameObject : null,
+            ui._Level != null ? ui._Level.gameObject : null,
+            ui._New != null ? ui._New.gameObject : null,
+        };
 
         /// <summary>The card now shows something that isn't a weapon or passive (gold, chicken, limit break).</summary>
         public static void Forget(LevelUpItemUI ui)
@@ -95,18 +117,18 @@ namespace EvolutionHelper
             if (ui == null) return;
             Cards.Remove(ui.Pointer);
             RestoreSizing(ui._Description);
-            CardHighlight.Set(ui.transform, NameText(ui), false);
+            CardHighlight.Set(ui.transform, NameText(ui), CardLook.Plain, ui._Background, CardHighlight.LevelUp, FadeParts(ui));
         }
 
-        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null || c.OnStage;
+        private static bool HasText(Card c) => (c.Lines != null && c.Lines.Count > 0) || c.Priority != null || c.Warnings.Count > 0;
 
         private static TMP_Text NameText(LevelUpItemUI ui) => ui._Name != null ? ui._Name.GetComponent<TextMeshProUGUI>() : null;
 
-        private static Dictionary<string, HeldItem> HeldFor(LevelUpItemUI ui)
+        private static CharacterController PlayerFor(LevelUpItemUI ui)
         {
             var player = ui._page != null ? ui._page.GetCharacterControllingUi() : null;
             if (player == null) player = GameState.MainPlayer();
-            return GameState.HeldMap(player);
+            return player;
         }
 
         public static List<string> OfferedIds() =>
@@ -118,9 +140,10 @@ namespace EvolutionHelper
         /// Appends as many hint lines as fit at the description's normal size. Also used by the card preview.
         /// </summary>
         /// <returns>False if hint lines had to be left out or shrunk, i.e. the card could use more room.</returns>
-        public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null, bool onStage = false)
+        public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null,
+                                 List<Advice.Warning> warnings = null)
         {
-            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && !onStage)) return true;
+            if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && (warnings == null || warnings.Count == 0))) return true;
             lines = lines ?? new List<RichText.CardHint>();
             var text = tmp.text ?? string.Empty;
             if (text.Contains(Marker)) return true;
@@ -142,17 +165,27 @@ namespace EvolutionHelper
             // Same size on every card, never bigger than the description itself.
             float hintSize = Math.Min(HintSize, size);
             string priorityLine = priority == null ? null : PriorityLine(tmp, priority);
-            string stageLine = onStage ? StageLine(tmp) : null;
+            var warningLines = WarningLines(tmp, warnings);
+            // A warned card is greyed out: everything but the warning fades, so the warning is what you read.
+            bool faded = warningLines.Count > 0;
             string Compose(int shown, bool showMore, float atSize)
             {
-                var block = lines.Take(shown).Select(h => RichText.FormatCard(h, atSize, metrics)).ToList();
+                var block = new List<string>(warningLines);
+                if (priorityLine != null) block.Add(priorityLine);
+                foreach (var h in lines.Take(shown))
+                {
+                    var formula = RichText.FormatCard(h, atSize, metrics);
+                    block.Add(faded ? RichText.Fade(formula) : formula);
+                }
                 int hidden = lines.Count - shown;
-                if (hidden > 0 && showMore) block.Add($"<color={RichText.CardGrey}>+{hidden} more</color>");
-                if (priorityLine != null) block.Insert(0, priorityLine);
-                if (stageLine != null) block.Insert(0, stageLine);
+                if (hidden > 0 && showMore)
+                {
+                    var more = $"<color={RichText.CardGrey}>+{hidden} more</color>";
+                    block.Add(faded ? RichText.Fade(more) : more);
+                }
                 // Absolute size so hints match across cards; the card's own line spacing is very tight, so hint lines
                 // (and the gap above them) get a little more air.
-                return description + HintSizeTag(atSize) +
+                return (faded ? RichText.Fade(description) : description) + HintSizeTag(atSize) +
                        $"<line-height={HintLineHeight}%>\n" + Marker + string.Join("\n", block) + "</link></line-height></size>";
             }
             // Measured by laying the candidate out in the real text box: TMP's preferred-height estimate runs high
@@ -286,14 +319,17 @@ namespace EvolutionHelper
                     if (card.PriorityVersion != PriorityPicks.Version && Mod.AnnotateCards.Value)
                     {
                         card.PriorityVersion = PriorityPicks.Version;
-                        var held = HeldFor(card.Ui);
-                        var priority = PriorityLogic.Reason(CatalogBuilder.Index, PriorityPicks.Ids, card.Offered, held);
-                        var onStage = FloorLogic.SuggestSkip(CatalogBuilder.Index, card.Offered, held, FloorItems.CurrentIds, PriorityPicks.Ids);
-                        if (priority != card.Priority || onStage != card.OnStage)
+                        var idx = CatalogBuilder.Index;
+                        var player = PlayerFor(card.Ui);
+                        var held = GameState.HeldMap(player);
+                        var priorities = Advice.Priorities(idx, held, player);
+                        var priority = PriorityLogic.Reason(idx, priorities, card.Offered, held);
+                        var warnings = Advice.For(idx, card.Offered, held, player, priorities, GameState.AvailabilityNow(idx, held, OfferedIds()));
+                        if (priority != card.Priority || !Advice.Same(warnings, card.Warnings))
                         {
                             card.Priority = priority;
-                            card.OnStage = onStage;
-                            CardHighlight.Set(card.Ui.transform, NameText(card.Ui), priority != null, card.Ui._Background);
+                            card.Warnings = warnings;
+                            SetLook(card);
                             if (card.Description != null && (tmp.text ?? string.Empty).Contains(Marker))
                             {
                                 RestoreSizing(tmp);
@@ -308,7 +344,7 @@ namespace EvolutionHelper
                     // the hints again.
                     card.Description = tmp.text;
                     RestoreSizing(tmp);
-                    if (!Apply(tmp, card.Lines, priority: card.Priority, onStage: card.OnStage)) _pageNeedsRoom = true;
+                    if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings)) _pageNeedsRoom = true;
                 }
                 if (dead != null) foreach (var p in dead) Cards.Remove(p);
                 if (Mod.AnnotateCards.Value) UpdateHeights();
@@ -336,18 +372,23 @@ namespace EvolutionHelper
                 if (tmp == null || card.Description == null) continue;
                 RestoreSizing(tmp);
                 tmp.text = card.Description;
-                if (!Apply(tmp, card.Lines, priority: card.Priority, onStage: card.OnStage)) _pageNeedsRoom = true;
+                if (!Apply(tmp, card.Lines, priority: card.Priority, warnings: card.Warnings)) _pageNeedsRoom = true;
             }
         }
 
-        /// <summary>"★ PRIORITY PICK" (+ " for Bloody Tear") above the formulas, in the cards' dark gold.</summary>
-        /// <summary>"⚠ ON THIS STAGE: pick it up there instead", in the cards' dark red.</summary>
-        private static string StageLine(TMP_Text tmp)
+        /// <summary>"⚠ ON THIS STAGE: pick it up there instead", "⚠ LAST WEAPON SLOT: keep it for Pentagram (Gorgeous
+        /// Moon)": bold, in the cards' dark red, above everything else on the card.</summary>
+        private static List<string> WarningLines(TMP_Text tmp, List<Advice.Warning> warnings)
         {
+            var list = new List<string>();
+            if (warnings == null || warnings.Count == 0) return list;
             var mark = CardHighlight.HasGlyph(tmp, '⚠') ? "⚠ " : "! ";
-            return $"<color={RichText.CardRed}><b>{mark}ON THIS STAGE</b>: pick it up there instead</color>";
+            foreach (var w in warnings)
+                list.Add($"<color={RichText.CardRed}><b>{mark}{w.Head}: {w.Text}</b></color>");
+            return list;
         }
 
+        /// <summary>"★ PRIORITY PICK" (+ " for Bloody Tear") above the formulas, in the cards' dark gold.</summary>
         private static string PriorityLine(TMP_Text tmp, string reason)
         {
             var star = CardHighlight.HasGlyph(tmp, '★') ? "★ " : "";

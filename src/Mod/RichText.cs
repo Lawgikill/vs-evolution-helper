@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using EvolutionHelper.Shared;
 
 namespace EvolutionHelper
@@ -139,6 +140,24 @@ namespace EvolutionHelper
             string color = c.Color == CardGreen ? Green : c.Color == CardYellow ? Yellow : c.Color == CardRed ? Red
                          : c.Color == CardGold ? Gold : c.Color == CardBlue ? Blue : null;
             return color == null ? text : $"<color={color}>{text}</color>";
+        }
+
+        /// <summary>How much of its opacity a warned card's text keeps (hex alpha, as TMP's &lt;alpha&gt; takes it).</summary>
+        public const string FadedAlpha = "66";
+
+        private static readonly Regex HexColor = new Regex("<color=(#[0-9A-Fa-f]{6})>", RegexOptions.Compiled);
+
+        /// <summary>
+        /// Greys out rich text: all of it at <paramref name="alpha"/> opacity, coloured parts included (#RRGGBB colours
+        /// get the alpha added; TMP's &lt;alpha&gt; only lasts until the next &lt;/color&gt;, so it's set again after
+        /// each). Full opacity again after it.
+        /// </summary>
+        public static string Fade(string rich, string alpha = FadedAlpha)
+        {
+            if (string.IsNullOrEmpty(rich)) return rich;
+            var s = HexColor.Replace(rich, "<color=${1}" + alpha + ">"); // ${1}: "$166" would mean group 166
+            s = s.Replace("</color>", "</color><alpha=#" + alpha + ">");
+            return "<alpha=#" + alpha + ">" + s + "<alpha=#FF>";
         }
 
         private static string Pct(float v) => Math.Max(0f, v).ToString("0.##", CultureInfo.InvariantCulture);
