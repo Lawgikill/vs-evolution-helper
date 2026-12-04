@@ -21,11 +21,16 @@ namespace EvolutionHelper
         /// <summary>The ids lying on the stage as of the last read (four times a second during a run).</summary>
         public static HashSet<string> CurrentIds { get; private set; } = new HashSet<string>();
 
+        private static Dictionary<string, int> _copies = new Dictionary<string, int>();
+
+        /// <summary>How many of <paramref name="id"/> are lying on the stage, as of the last read.</summary>
+        public static int Copies(string id) => id != null && _copies.TryGetValue(id, out var n) ? n : 0;
+
         public static List<FloorItem> Read(GameManager gm, CharacterController player)
         {
             var items = new List<FloorItem>();
             var pickups = gm?.StagePickups;
-            if (pickups == null || player == null) { CurrentIds = new HashSet<string>(); return items; }
+            if (pickups == null || player == null) { CurrentIds = new HashSet<string>(); _copies = new Dictionary<string, int>(); return items; }
 
             var cam = Camera.main;
             float halfH = cam != null && cam.orthographic ? cam.orthographicSize : 0f;
@@ -49,8 +54,14 @@ namespace EvolutionHelper
                 items.Add(item);
             }
             var ids = new HashSet<string>();
-            foreach (var f in items) ids.Add(f.Id);
+            var copies = new Dictionary<string, int>();
+            foreach (var f in items)
+            {
+                ids.Add(f.Id);
+                copies[f.Id] = copies.TryGetValue(f.Id, out var n) ? n + 1 : 1;
+            }
             CurrentIds = ids;
+            _copies = copies;
             if (!_logged && items.Count > 0)
             {
                 _logged = true;

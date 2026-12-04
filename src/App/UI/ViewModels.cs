@@ -289,7 +289,8 @@ namespace VSEvolutionHelper.UI
         /// <summary>
         /// A choice, as on the level-up screen, and what it does for your evolutions (the same formulas as the in-game
         /// card), coloured by how good a pick it is (<see cref="PickRating"/>). With <paramref name="onStage"/> (the same item lying on the stage), a
-        /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot. With
+        /// new item that isn't a priority pick gets "skip it here": picked up there it doesn't take a slot. So does
+        /// another level when the copies lying there max it anyway (<see cref="FloorLogic.LevelWasted"/>). With
         /// <paramref name="takesSlot"/> (a level-up or the pick-any-one grid), a new item that would leave too few slots
         /// for what the priority picks still need gets a warning too.
         /// </summary>
@@ -354,6 +355,14 @@ namespace VSEvolutionHelper.UI
             if (onStage != null && FloorLogic.SuggestSkip(idx, offered, held, new[] { offered }, priorities))
             {
                 warnings.Add($"On this stage ({Where(onStage)}): pick it up there instead. That doesn't use a slot, so keep this pick for something else.");
+                badge = "ON STAGE · SKIP";
+            }
+            int copies = StageItems.Copies(offered);
+            if (onStage != null && FloorLogic.LevelWasted(idx, offered, held, copies, priorities))
+            {
+                warnings.Add(copies == 1
+                    ? $"On this stage ({Where(onStage)}): picking it up there maxes it for free. Take this level instead and the one on the stage vanishes."
+                    : $"{copies} on this stage (one {Where(onStage)}): picking them up there maxes it for free. Take this level instead and at max the rest vanish.");
                 badge = "ON STAGE · SKIP";
             }
             var slot = takesSlot ? RunSlots.Warning(offered) : null;

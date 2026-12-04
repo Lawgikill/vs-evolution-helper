@@ -52,9 +52,9 @@ namespace EvolutionHelper
         public static HashSet<string> Priorities(CatalogIndex idx, Dictionary<string, HeldItem> held, CharacterController player) =>
             SlotLogic.Reachable(idx, PriorityPicks.Ids, held, FloorItems.CurrentIds, Limits(player));
 
-        /// <summary>Why not to take <paramref name="offered"/>, if anything: it's lying on the stage, and/or it would take
-        /// a slot the priority picks (or, when slots run short, the weapons and passives you hold or that lie on the
-        /// stage) still need.</summary>
+        /// <summary>Why not to take <paramref name="offered"/>, if anything: it's lying on the stage (new: it would take
+        /// a slot; held: the copies there max it, so this level is lost), and/or it would take a slot the priority picks
+        /// (or, when slots run short, the weapons and passives you hold or that lie on the stage) still need.</summary>
         public static List<Warning> For(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, CharacterController player,
                                         HashSet<string> priorities, Availability availability)
         {
@@ -62,6 +62,16 @@ namespace EvolutionHelper
             if (idx == null || offered == null) return list;
             if (FloorLogic.SuggestSkip(idx, offered, held, FloorItems.CurrentIds, priorities))
                 list.Add(new Warning { Head = "ON THIS STAGE", Text = "pick it up there instead", Cell = "On stage: skip it", Short = "On stage" });
+            int copies = FloorItems.Copies(offered);
+            if (FloorLogic.LevelWasted(idx, offered, held, copies, priorities))
+                list.Add(new Warning
+                {
+                    Head = "ON THIS STAGE",
+                    // One line on the card with the head and its mark (about 60 characters fit).
+                    Text = copies == 1 ? "the one there maxes it, pick that up instead" : $"the {copies} there max it, pick those up instead",
+                    Cell = "On stage: it maxes it",
+                    Short = "On stage",
+                });
             var slot = SlotLogic.Warning(idx, offered, held, FloorItems.CurrentIds, priorities, Limits(player), availability);
             if (slot != null)
                 list.Add(new Warning

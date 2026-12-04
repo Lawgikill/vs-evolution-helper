@@ -10,17 +10,27 @@ namespace VSEvolutionHelper.UI
     internal static class StageItems
     {
         private static Dictionary<string, FloorItem> _current = new Dictionary<string, FloorItem>();
+        private static Dictionary<string, int> _copies = new Dictionary<string, int>();
 
         public static void Set(IEnumerable<FloorItem> items)
         {
             var map = new Dictionary<string, FloorItem>();
+            var copies = new Dictionary<string, int>();
             if (items != null)
                 foreach (var f in items)
-                    if (f?.Id != null && !map.ContainsKey(f.Id)) map[f.Id] = f;
+                {
+                    if (f?.Id == null) continue;
+                    if (!map.ContainsKey(f.Id)) map[f.Id] = f;
+                    copies[f.Id] = copies.TryGetValue(f.Id, out var n) ? n + 1 : 1;
+                }
             _current = map;
+            _copies = copies;
         }
 
         public static FloorItem Get(string id) => id != null && _current.TryGetValue(id, out var f) ? f : null;
+
+        /// <summary>How many of <paramref name="id"/> are lying on the stage.</summary>
+        public static int Copies(string id) => id != null && _copies.TryGetValue(id, out var n) ? n : 0;
 
         public static ICollection<string> Ids => _current.Keys;
 
