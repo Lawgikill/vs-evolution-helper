@@ -134,6 +134,38 @@ namespace VSEvolutionHelper.Views
 
         private void Filter_Changed(object sender, RoutedEventArgs e) => Render();
 
+        private bool[] _foldedBeforeSearch; // the sections' open/closed state before a search opened them all
+
+        private string Query => (Search.Text ?? "").Trim();
+
+        private void Search_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            SearchHint.Visibility = string.IsNullOrEmpty(Search.Text) ? Visibility.Visible : Visibility.Collapsed;
+            var toggles = new[] { AnyRunToggle, MaybeToggle, ElsewhereToggle, NotYetToggle };
+            bool searching = Query.Length > 0;
+            if (searching && _foldedBeforeSearch == null)
+            {
+                // Matches can be in any section: open them all while searching, and put them back afterwards.
+                _foldedBeforeSearch = toggles.Select(t => t.IsChecked == true).ToArray();
+                foreach (var t in toggles) t.IsChecked = true;
+                Toggle_Click(null, null);
+            }
+            else if (!searching && _foldedBeforeSearch != null)
+            {
+                for (int i = 0; i < toggles.Length; i++) toggles[i].IsChecked = _foldedBeforeSearch[i];
+                _foldedBeforeSearch = null;
+                Toggle_Click(null, null);
+            }
+            Render();
+        }
+
+        /// <summary>Every word of the search is somewhere in the unlock: its reward, what to do, where, progress.</summary>
+        private static bool Matches(UnlockRowVM r, string[] words)
+        {
+            var text = string.Join("\n", r.Title, r.Text, r.Kind, r.Also, r.Opens, r.Notes, r.Progress, r.Entry?.Info?.Description);
+            return words.All(w => text.IndexOf(w, StringComparison.OrdinalIgnoreCase) >= 0);
+        }
+
         private void Toggle_Click(object sender, RoutedEventArgs e)
         {
             AnyRunList.Visibility = AnyRunToggle.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -150,10 +182,14 @@ namespace VSEvolutionHelper.Views
 
             var plan = _planner.Plan(_character, _stage);
             bool showSecret = ShowSecret.IsChecked == true;
-            var rows = plan.Entries
-                .Where(e => showSecret || !e.Info.Secret)
-                .Select(UnlockRowVM.From)
+            var query = Query;
+            var words = query.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
+            bool searching = words.Length > 0;
+            var everything = plan.Entries.Select(UnlockRowVM.From).ToList();
+            var rows = everything
+                .Where(r => showSecret || !r.Entry.Info.Secret)
                 .Where(r => _group == All || r.Group == _group)
+                .Where(r => !searching || Matches(r, words))
                 .ToList();
 
             List<UnlockRowVM> Section(UnlockStatus status) =>
@@ -173,14 +209,18 @@ namespace VSEvolutionHelper.Views
 
             string who = _character != null ? "as " + _planner.CharacterName(_character) : "with any of your characters";
             string where = _stage != null ? "in " + _planner.StageName(_stage) : "on any of your stages";
-            Summary.Text = $"{plan.Done} of {plan.Total} unlocks done. {possible.Count} can be worked on {who} {where}: " +
-                           (here.Count == 1 ? "1 needs a setup like this" : $"{here.Count} need a setup like this") +
-                           $", {anyRun.Count} work in any run.";
+            if (searching)
+                Summary.Text = SearchSummary(query, words, rows.Count, everything.Count(r => Matches(r, words)) - rows.Count, who, where);
+            else
+                Summary.Text = $"{plan.Done} of {plan.Total} unlocks done. {possible.Count} can be worked on {who} {where}: " +
+                               (here.Count == 1 ? "1 needs a setup like this" : $"{here.Count} need a setup like this") +
+                               $", {anyRun.Count} work in any run.";
 
             HereHeader.Text = $"ONLY WITH A SETUP LIKE THIS ({here.Count})";
+            HereHeader.Visibility = searching && here.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
             HereList.ItemsSource = here;
             HereEmpty.Text = "Nothing here needs this particular character or stage. Everything below works in any run, so another combination may be a better pick: see the suggestions above.";
-            HereEmpty.Visibility = here.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            HereEmpty.Visibility = here.Count == 0 && !searching ? Visibility.Visible : Visibility.Collapsed;
             HereHelp.Visibility = here.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             AnyRunToggle.Content = $"ANY RUN WORKS FOR THESE ({anyRun.Count})";
@@ -210,7 +250,20 @@ namespace VSEvolutionHelper.Views
                 })
                 .ToList();
             Best.ItemsSource = best;
-            BestPanel.Visibility = best.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            BestPanel.Visibility = best.Count > 0 && !searching ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>"2 unlocks match "yellow sign" (sorted below for Antonio in Mad Forest). Already done: ..."</summary>
+        private string SearchSummary(string query, string[] words, int shown, int hidden, string who, string where)
+        {
+            var done = _planner.DoneEntries().Select(UnlockRowVM.From).Where(r => Matches(r, words)).Select(r => r.Title).Distinct().ToList();
+            var text = shown == 0 ? $"No unlock still to do matches \"{query}\""
+                : (shown == 1 ? "1 unlock matches" : $"{shown} unlocks match") + $" \"{query}\", sorted below for a run {who} {where}";
+            if (hidden > 0) text += $" ({hidden} more hidden by the filters above)";
+            text += ".";
+            if (done.Count > 0)
+                text += " Already done: " + string.Join(", ", done.Take(8)) + (done.Count > 8 ? $" and {done.Count - 8} more" : "") + ".";
+            return text;
         }
 
         /// <summary>The top combinations, but no stage or character more than twice: real alternatives, not one stage six times.</summary>

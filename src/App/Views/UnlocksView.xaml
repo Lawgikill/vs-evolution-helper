@@ -3,6 +3,11 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <DockPanel Margin="14,10,14,0">
         <StackPanel DockPanel.Dock="Top">
+            <Grid Margin="0,0,0,10">
+                <TextBox x:Name="Search" TextChanged="Search_TextChanged" />
+                <TextBlock x:Name="SearchHint" Text="Search unlocks: a reward, a character, a stage, what to do…" Foreground="{StaticResource Muted}"
+                           Margin="10,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Grid>
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition />

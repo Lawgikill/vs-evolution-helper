@@ -173,6 +173,18 @@ namespace EvolutionHelper.Shared
 
         private string WeaponName(string id) => _idx != null ? _idx.NameOf(id) : CatalogIndex.Prettify(id);
 
+        private List<UnlockEntry> _doneEntries;
+
+        /// <summary>Unlocks already done (what they gave, in the game's words), so a search can say so.</summary>
+        public IReadOnlyList<UnlockEntry> DoneEntries()
+        {
+            if (_doneEntries != null) return _doneEntries;
+            _doneEntries = new List<UnlockEntry>();
+            foreach (var u in _guide.Unlocks ?? new List<UnlockInfo>())
+                if (u?.Id != null && _done.Contains(u.Id)) _doneEntries.Add(MakeEntry(new Eval { Info = u }));
+            return _doneEntries;
+        }
+
         /// <summary>Unlocks still to do, judged for one character and one stage (null = any of yours).</summary>
         public UnlockPlan Plan(string character, string stage)
         {
