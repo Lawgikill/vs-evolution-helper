@@ -14,8 +14,8 @@ namespace EvolutionHelper.Shared
     /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
     /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), the first of these that any
     /// choice on the page meets turns those choices into a C: a new weapon that can still evolve this run (Cross, with
-    /// Clover); else a passive (new or another level) whose weapon you hold; else a passive whose weapon is lying on the
-    /// stage; else, with no passive slot free, every new weapon (see <see cref="OnPage"/>).
+    /// Clover); else a new passive (not another level) whose weapon you hold; else a passive (new or another level) whose
+    /// weapon is lying on the stage; else, with no passive slot free, every new weapon (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
@@ -41,8 +41,8 @@ namespace EvolutionHelper.Shared
         /// show up: not locked or banished, a slot left for them).</summary>
         public bool Evolves { get; set; }
 
-        /// <summary>A passive (D), new or another level, in an evolution that isn't made yet: whether you hold its
-        /// weapons, or they're lying on the stage (some or all; the rest held).</summary>
+        /// <summary>A passive (D) in an evolution that isn't made yet: whether you hold its weapons (a new passive only),
+        /// or they're lying on the stage (some or all, the rest held; new or another level).</summary>
         public Pairing Pairs { get; set; }
 
         /// <summary>
@@ -69,7 +69,7 @@ namespace EvolutionHelper.Shared
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
                     evolves = true;
                 }
-                return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
+                return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage, true), Weapon = weapon, Evolves = weapon && evolves };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -82,7 +82,8 @@ namespace EvolutionHelper.Shared
                 if (toward == null) toward = hint.View.Name;
             }
             if (toward != null) return new PickRating { Tier = PickTier.B, For = toward };
-            if (idx.IsPassive(offered)) return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage) };
+            // Another level of a passive: only a weapon lying on the stage pairs it (not one you hold).
+            if (idx.IsPassive(offered)) return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage, false) };
             // A weapon you hold whose level moves no evolution forward.
             return new PickRating { Tier = PickTier.C };
         }
@@ -90,8 +91,11 @@ namespace EvolutionHelper.Shared
         /// <summary>
         /// Whether <paramref name="passive"/> is in an evolution you haven't made yet whose weapons you hold (Pummarola
         /// with Garlic, for Soul Eater), or hold or could pick up on the stage. Held wins over the stage. None for a weapon.
+        /// <paramref name="heldWeapons"/> false: an evolution whose weapons you all hold doesn't count (another level of a
+        /// passive you hold).
         /// </summary>
-        private static Pairing PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage)
+        private static Pairing PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                               bool heldWeapons)
         {
             if (!idx.IsPassive(passive)) return Pairing.None;
             var completed = EvolutionLogic.CompletedResults(idx, held);
@@ -109,7 +113,11 @@ namespace EvolutionHelper.Shared
                     if (onStage == null || !onStage.Contains(ingredient)) { allThere = false; break; }
                 }
                 if (!anyWeapon || !allThere) continue;
-                if (allHeld) return Pairing.Held;
+                if (allHeld)
+                {
+                    if (heldWeapons) return Pairing.Held;
+                    continue;
+                }
                 best = Pairing.OnStage;
             }
             return best;
@@ -132,7 +140,7 @@ namespace EvolutionHelper.Shared
         /// <summary>
         /// The tier among the other choices on the same page (a level-up, the Arma Dio grid; see <see cref="PickPage"/>).
         /// When none of them is above D (red ones don't count), the first of these that any D on the page meets makes
-        /// those a C: a new weapon that <see cref="Evolves"/>; else a passive whose weapons you hold
+        /// those a C: a new weapon that <see cref="Evolves"/>; else a new passive whose weapons you hold
         /// (<see cref="Pairs"/>); else a passive whose weapons are lying on the stage; else, with no passive slot free,
         /// every new <see cref="Weapon"/>.
         /// </summary>
@@ -158,7 +166,7 @@ namespace EvolutionHelper.Shared
         public bool NothingBetter;
         /// <summary>A D on the page is a new weapon that can still evolve.</summary>
         public bool EvolvingWeapon;
-        /// <summary>A D on the page is a passive whose weapons you hold.</summary>
+        /// <summary>A D on the page is a new passive whose weapons you hold.</summary>
         public bool PairsHeld;
         /// <summary>A D on the page is a passive whose weapons are lying on the stage.</summary>
         public bool PairsOnStage;
