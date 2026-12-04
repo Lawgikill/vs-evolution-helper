@@ -46,10 +46,11 @@ namespace EvolutionHelper
     {
         private const string LayerName = "EvolutionHelper.Priority";
         private static readonly Color Gold = new Color(1f, 0.80f, 0.18f, 1f);
-        // Best to worst: from a vivid green to a greyish one.
+        // Best to worst: a vivid green, a deeper sage, a pale mint. The mint is light on purpose: on the game's light grey
+        // card a greyish green only darkens it a little and can't be seen.
         private static readonly Color GreatGreen = new Color(0.15f, 0.95f, 0.25f, 1f);
         private static readonly Color GoodGreen = new Color(0.30f, 0.78f, 0.36f, 1f);
-        private static readonly Color DecentGreen = new Color(0.45f, 0.66f, 0.48f, 1f);
+        private static readonly Color DecentGreen = new Color(0.55f, 0.95f, 0.55f, 1f);
         private static readonly Color Red = new Color(0.95f, 0.08f, 0.08f, 1f);
         /// <summary>What a warned card's greyed-out parts keep of their opacity.</summary>
         public const float FadedAlpha = 0.4f;
@@ -152,7 +153,7 @@ namespace EvolutionHelper
                 case CardLook.Warning: c = Red; speed = 6f; low = 0.10f; high = 0.45f; break;
                 case CardLook.Great: c = GreatGreen; speed = 3.2f; low = 0.20f; high = 0.52f; break;
                 case CardLook.Good: c = GoodGreen; speed = 2.5f; low = 0.10f; high = 0.32f; break;
-                case CardLook.Decent: c = DecentGreen; speed = 1.8f; low = 0.04f; high = 0.16f; break;
+                case CardLook.Decent: c = DecentGreen; speed = 1.8f; low = 0.14f; high = 0.30f; break;
                 default: c = Gold; speed = 3.4f; low = 0.22f; high = 0.55f; break;
             }
             float t = (Mathf.Sin(Time.unscaledTime * speed) + 1f) * 0.5f;
