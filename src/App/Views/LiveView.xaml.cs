@@ -84,7 +84,7 @@ namespace VSEvolutionHelper.Views
             if (choosing)
             {
                 choices = state.Offered.Select(o => Vm.Option(idx, o, held, availability, Floor(onStage, o), takesSlot: true)).ToList();
-                Vm.OnPage(choices); // nothing better on offer: what completes a set with the stage lights up
+                Vm.OnPage(choices); // nothing better on offer: weapons that can evolve light up, else passives that pair
             }
             Choices.ItemsSource = choices;
             RenderFound(idx, state.Found, held, availability);

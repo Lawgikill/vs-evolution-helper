@@ -12,15 +12,17 @@ namespace EvolutionHelper.Shared
     /// level moves no evolution forward. A new item is only an A when taking it makes an evolution ready for the next
     /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
     /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
-    /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), a new item that would complete an
-    /// evolution with what's in your inventory and what's lying on the stage is a C instead, and so is a passive (new or
-    /// another level) whose weapon you hold or is lying on the stage. If that still leaves every choice a D, the tie
-    /// goes to the weapons: with a passive slot free, those that evolve with a passive (Cross, with Clover); with none,
-    /// all of them (see <see cref="OnPage"/>).
+    /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), the first of these that any
+    /// choice on the page meets turns those choices into a C: a new weapon that can still evolve this run (Cross, with
+    /// Clover); else a passive (new or another level) whose weapon you hold; else a passive whose weapon is lying on the
+    /// stage; else, with no passive slot free, every new weapon (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
     public enum PickTier { S, A, B, C, D, F }
+
+    /// <summary>Where the weapons of a passive's evolution are (see <see cref="PickRating.Pairs"/>).</summary>
+    public enum Pairing { None, OnStage, Held }
 
     public sealed class PickRating
     {
@@ -32,22 +34,16 @@ namespace EvolutionHelper.Shared
         /// </summary>
         public string For { get; set; }
 
-        /// <summary>A new item (D) that would complete an evolution with pieces in your inventory or lying on the stage
-        /// (free to pick up): a C on a page with nothing better.</summary>
-        public bool Completable { get; set; }
-
-        /// <summary>A passive (D), new or another level, whose weapon you hold or is lying on the stage (an evolution
-        /// that isn't made yet): a C on a page with nothing better too.</summary>
-        public bool Pairs { get; set; }
-
-        /// <summary>A new weapon (D), not Arma Dio. Breaks a tie on a page where everything is a D (see <see cref="OnPage"/>).</summary>
+        /// <summary>A new weapon (D), not Arma Dio (see <see cref="OnPage"/>).</summary>
         public bool Weapon { get; set; }
 
-        /// <summary>A new weapon (D) with an evolution that needs a passive and can still be made this run.</summary>
-        public bool WithPassive { get; set; }
+        /// <summary>A new weapon (D) with an evolution that can still be made this run (its other pieces can still
+        /// show up: not locked or banished, a slot left for them).</summary>
+        public bool Evolves { get; set; }
 
-        /// <summary>Lit up by the page rules (a C, on a page with nothing better), before any tie-break.</summary>
-        public bool Lit => Tier == PickTier.D && (Completable || Pairs);
+        /// <summary>A passive (D), new or another level, in an evolution that isn't made yet: whether you hold its
+        /// weapons, or they're lying on the stage (some or all; the rest held).</summary>
+        public Pairing Pairs { get; set; }
 
         /// <summary>
         /// Rates taking <paramref name="offered"/>. <paramref name="warned"/>: a warning applies (F). Items lying on the
@@ -66,22 +62,14 @@ namespace EvolutionHelper.Shared
             // the item itself needing no more levels).
             if (held == null || !held.ContainsKey(offered))
             {
-                string completes = null;
-                // Arma Dio is listed as a weapon, but it's a way to a passive: it doesn't break a tie.
-                bool weapon = !idx.IsPassive(offered) && offered != PriorityLogic.ArmaDio, withPassive = false;
+                // Arma Dio is listed as a weapon, but it's a way to a passive: it doesn't count as one.
+                bool weapon = !idx.IsPassive(offered) && offered != PriorityLogic.ArmaDio, evolves = false;
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
                 {
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
-                    if (completes == null && AllPieces(hint, onStage)) completes = hint.View.Name;
-                    if (weapon && !withPassive)
-                        foreach (var part in hint.Others)
-                            if (idx.IsPassive(part.Id)) withPassive = true;
+                    evolves = true;
                 }
-                return new PickRating
-                {
-                    Tier = PickTier.D, For = completes, Completable = completes != null, Pairs = PairsWithWeapon(idx, offered, held, onStage),
-                    Weapon = weapon, WithPassive = withPassive,
-                };
+                return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -95,31 +83,36 @@ namespace EvolutionHelper.Shared
             }
             if (toward != null) return new PickRating { Tier = PickTier.B, For = toward };
             if (idx.IsPassive(offered)) return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage) };
+            // A weapon you hold whose level moves no evolution forward.
             return new PickRating { Tier = PickTier.C };
         }
 
         /// <summary>
-        /// <paramref name="passive"/> is in an evolution you haven't made yet whose weapons you hold or are lying on the
-        /// stage (Pummarola with Garlic, for Soul Eater). False for a weapon.
+        /// Whether <paramref name="passive"/> is in an evolution you haven't made yet whose weapons you hold (Pummarola
+        /// with Garlic, for Soul Eater), or hold or could pick up on the stage. Held wins over the stage. None for a weapon.
         /// </summary>
-        private static bool PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage)
+        private static Pairing PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage)
         {
-            if (!idx.IsPassive(passive)) return false;
+            if (!idx.IsPassive(passive)) return Pairing.None;
             var completed = EvolutionLogic.CompletedResults(idx, held);
+            var best = Pairing.None;
             foreach (var recipe in idx.RecipesUsing(passive))
             {
                 if (completed.Contains(recipe.Result) || (held != null && held.ContainsKey(recipe.Result))) continue;
-                bool anyWeapon = false, allThere = true;
+                bool anyWeapon = false, allHeld = true, allThere = true;
                 foreach (var ingredient in recipe.Ingredients)
                 {
                     if (ingredient == passive || idx.IsPassive(ingredient)) continue;
                     anyWeapon = true;
-                    bool there = (held != null && held.ContainsKey(ingredient)) || (onStage != null && onStage.Contains(ingredient));
-                    if (!there) { allThere = false; break; }
+                    if (held != null && held.ContainsKey(ingredient)) continue;
+                    allHeld = false;
+                    if (onStage == null || !onStage.Contains(ingredient)) { allThere = false; break; }
                 }
-                if (anyWeapon && allThere) return true;
+                if (!anyWeapon || !allThere) continue;
+                if (allHeld) return Pairing.Held;
+                best = Pairing.OnStage;
             }
-            return false;
+            return best;
         }
 
         /// <summary>You hold every other piece of the evolution (or could pick the rest up on the stage).</summary>
@@ -134,21 +127,22 @@ namespace EvolutionHelper.Shared
             part.State != PartState.Missing || (onStage != null && onStage.Contains(part.Id));
 
         public bool Same(PickRating other) =>
-            other != null && other.Tier == Tier && other.For == For && other.Completable == Completable && other.Pairs == Pairs
-            && other.Weapon == Weapon && other.WithPassive == WithPassive;
+            other != null && other.Tier == Tier && other.For == For && other.Pairs == Pairs && other.Weapon == Weapon && other.Evolves == Evolves;
 
         /// <summary>
         /// The tier among the other choices on the same page (a level-up, the Arma Dio grid; see <see cref="PickPage"/>).
-        /// When none of them is above D (red ones don't count), a <see cref="Completable"/> new item, or a passive that
-        /// <see cref="Pairs"/> with a weapon, is a C. When that still leaves every choice a D, the tie goes to the new
-        /// weapons: with a passive slot free, those that evolve with a passive (<see cref="WithPassive"/>); with none
-        /// free, all of them.
+        /// When none of them is above D (red ones don't count), the first of these that any D on the page meets makes
+        /// those a C: a new weapon that <see cref="Evolves"/>; else a passive whose weapons you hold
+        /// (<see cref="Pairs"/>); else a passive whose weapons are lying on the stage; else, with no passive slot free,
+        /// every new <see cref="Weapon"/>.
         /// </summary>
         public PickTier OnPage(PickPage page)
         {
             if (!page.NothingBetter || Tier != PickTier.D) return Tier;
-            if (Lit) return PickTier.C;
-            if (page.StillPlain && Weapon && (WithPassive || !page.PassiveSlotFree)) return PickTier.C;
+            if (page.EvolvingWeapon) return Evolves ? PickTier.C : Tier;
+            if (page.PairsHeld) return Pairs == Pairing.Held ? PickTier.C : Tier;
+            if (page.PairsOnStage) return Pairs == Pairing.OnStage ? PickTier.C : Tier;
+            if (!page.PassiveSlotFree && Weapon) return PickTier.C;
             return Tier;
         }
     }
@@ -162,19 +156,25 @@ namespace EvolutionHelper.Shared
     {
         /// <summary>No choice is rated above D (red ones don't count).</summary>
         public bool NothingBetter;
-        /// <summary>Nothing better, and the page rules light none of them up either: every choice is still a D.</summary>
-        public bool StillPlain;
+        /// <summary>A D on the page is a new weapon that can still evolve.</summary>
+        public bool EvolvingWeapon;
+        /// <summary>A D on the page is a passive whose weapons you hold.</summary>
+        public bool PairsHeld;
+        /// <summary>A D on the page is a passive whose weapons are lying on the stage.</summary>
+        public bool PairsOnStage;
         /// <summary>A passive slot is free (or the limits aren't known).</summary>
         public bool PassiveSlotFree;
 
-        public static PickPage Start(bool passiveSlotFree) =>
-            new PickPage { NothingBetter = true, StillPlain = true, PassiveSlotFree = passiveSlotFree };
+        public static PickPage Start(bool passiveSlotFree) => new PickPage { NothingBetter = true, PassiveSlotFree = passiveSlotFree };
 
         public void Add(PickRating rating)
         {
             if (rating == null) return;
-            if (rating.Tier < PickTier.D) NothingBetter = StillPlain = false;
-            else if (rating.Lit) StillPlain = false;
+            if (rating.Tier < PickTier.D) { NothingBetter = false; return; }
+            if (rating.Tier != PickTier.D) return; // red ones don't count
+            if (rating.Evolves) EvolvingWeapon = true;
+            if (rating.Pairs == Pairing.Held) PairsHeld = true;
+            else if (rating.Pairs == Pairing.OnStage) PairsOnStage = true;
         }
 
         public static PickPage Of(IEnumerable<PickRating> page, bool passiveSlotFree)

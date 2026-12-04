@@ -377,9 +377,9 @@ namespace VSEvolutionHelper.UI
         }
 
         /// <summary>
-        /// The choices on one page (a level-up, the pick-any-one grid): when none is rated above plain, a new item that
-        /// would complete an evolution with your inventory and what's lying on the stage pulses faintly, and failing that
-        /// some weapons do (see <see cref="PickRating.OnPage"/>).
+        /// The choices on one page (a level-up, the pick-any-one grid): when none is rated above plain, new weapons that
+        /// can evolve pulse faintly, and failing that passives whose weapon you hold, and so on (see
+        /// <see cref="PickRating.OnPage"/>).
         /// </summary>
         public static void OnPage(IList<OptionVM> page)
         {

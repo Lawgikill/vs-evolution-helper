@@ -114,7 +114,7 @@ namespace EvolutionHelper
         }
 
         /// <summary>The cards on the page, for the ones whose look depends on the others (<see cref="PickRating.OnPage"/>):
-        /// when none is better than plain, what completes a set lights up faintly, and failing that some weapons do.</summary>
+        /// when none is better than plain, new weapons that can evolve light up faintly, and failing that passives that pair.</summary>
         private static PickPage Page()
         {
             // Every frame: no list.
