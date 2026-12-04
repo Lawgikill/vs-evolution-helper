@@ -167,7 +167,11 @@ namespace EvolutionHelper.Shared
         public string CharacterName(string id) =>
             id != null && _chars.TryGetValue(id, out var c) && !string.IsNullOrWhiteSpace(c.Name) ? c.Name : CatalogIndex.Prettify(id);
 
-        public string StageName(string id) =>
+        /// <summary>As the stage screen shows it (<see cref="StageNames.Display"/>).</summary>
+        public string StageName(string id) => StageNames.Display(id, DataStageName(id));
+
+        /// <summary>As the game's stage data has it, which is how unlock descriptions name it.</summary>
+        private string DataStageName(string id) =>
             id != null && _stages.TryGetValue(id, out var s) && !string.IsNullOrWhiteSpace(s.Name) ? s.Name : CatalogIndex.Prettify(id);
 
         public string ItemName(string id) =>
@@ -398,15 +402,20 @@ namespace EvolutionHelper.Shared
             e.Blockers.Add(missing.Count > 0 ? "Needs " + Join(missing) + " unlocked" : $"Needs {WeaponName(w0)} unlocked");
         }
 
-        // Ode to Castlevania. The game's data says Mirrors of Truth drop anywhere, but in play they only show up in its
-        // stage (any character) or for one of its characters (any stage). Its content's ids start with "TP_".
-        private const string MirrorOfTruth = "TP_MIRROR_OF_TRUTH";
-        private const string CastlevaniaStage = "TP_CASTLE";
+        // Ode to Castlevania. The game's data says these drop anywhere, but in play they only show up in its stage (any
+        // character) or for one of its characters (any stage). Its content's ids start with "TP_".
+        private static readonly Dictionary<string, string> CastlevaniaPickups = new Dictionary<string, string>
+        {
+            { "TP_MIRROR_OF_TRUTH", "Mirrors of Truth" },
+            { "TP_HEART_REFRESH", "Heart Refresh" },
+            { "TP_KARMA_COIN", "Karma Coins" },
+        };
+        private const string CastlevaniaStage = StageNames.Castlevania;
         private static bool IsCastlevaniaCharacter(string id) => id != null && id.StartsWith("TP_", StringComparison.Ordinal);
 
         private void FindItem(Eval e, UnlockInfo u, string item)
         {
-            if (item == MirrorOfTruth) { CastlevaniaOnly(e, "Mirrors of Truth"); return; }
+            if (CastlevaniaPickups.TryGetValue(item, out var what)) { CastlevaniaOnly(e, what); return; }
             var where = StagesWithItem(item);
             if (where == null) { LocationUnknown(e, u); return; }
             RestrictStage(e, s => where.Contains(s) ? R.Yes : R.No);
@@ -420,9 +429,9 @@ namespace EvolutionHelper.Shared
             Func<string, string, R> rule = (c, s) => s == CastlevaniaStage || IsCastlevaniaCharacter(c) ? R.Yes : R.No;
             e.ByPair = previous == null ? rule : (c, s) => Min(previous(c, s), rule(c, s));
             var stage = StageName(CastlevaniaStage);
-            AddNote(e, $"{what}: in {stage} with any character, or on any stage with an Ode to Castlevania character");
+            AddNote(e, $"{what}: in the {stage} stage with any character, or on any stage with one of its characters");
             if (!_unlockedStages.Contains(CastlevaniaStage) && !_charUniverse.Any(IsCastlevaniaCharacter))
-                e.Blockers.Add($"Needs {stage} or an Ode to Castlevania character (neither unlocked yet)");
+                e.Blockers.Add($"Needs the {stage} stage or one of its characters (neither unlocked yet)");
         }
 
         /// <summary>The data doesn't say where: go by the stage the unlock needs or its description names, else "maybe" anywhere.</summary>
@@ -469,7 +478,7 @@ namespace EvolutionHelper.Shared
                 // "Castle Dracula" is "Dracula's Castle" in some descriptions: also accept every word of a longer name.
                 var nameWords = Words(name).Where(w => w.Length >= 3 && w != "the").ToList();
                 bool named = ContainsWord(text, name) || (nameWords.Count >= 2 && nameWords.All(words.Contains));
-                if (named && !hints.Any(h => StageName(h).IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0))
+                if (named && !hints.Any(h => DataStageName(h).IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0))
                     hints.Add(s.Id);
             }
             return hints;

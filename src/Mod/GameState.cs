@@ -92,7 +92,8 @@ namespace EvolutionHelper
                 var stage = gm.Stage;
                 if (stage == null) return null;
                 var name = stage.ActiveStageData?.stageName;
-                return string.IsNullOrWhiteSpace(name) ? stage.StageType.ToString() : name.Trim();
+                var id = stage.StageType.ToString();
+                return StageNames.Display(id, string.IsNullOrWhiteSpace(name) ? id : name.Trim());
             }
             catch { return null; }
         }
