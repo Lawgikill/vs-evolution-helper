@@ -22,15 +22,15 @@ namespace EvolutionHelper.Shared
     {
         private static readonly Dictionary<string, HeldItem> NoneHeld = new Dictionary<string, HeldItem>();
 
-        /// <summary>Arma Dio: taking it lets you choose any passive.</summary>
+        /// <summary>Arma Dio: taking it lets you choose any passive you don't hold yet.</summary>
         public const string ArmaDio = "ARMADIO";
 
         /// <summary>
         /// Whether taking <paramref name="offered"/> is a priority pick: null if not, "" if the item itself is one, or the
         /// name of the priority evolution it's an ingredient of. An evolution's ingredients count while they still move
         /// it forward (missing, or held but not yet at the max level it needs) and until it has been made. Evolutions
-        /// made from other evolutions pass this on to the ingredients of those. Arma Dio (choose any passive) is one
-        /// while a passive would be one if it were offered: then the reason is that passive's name.
+        /// made from other evolutions pass this on to the ingredients of those. Arma Dio (choose a passive you don't
+        /// hold yet) is one while such a passive would be one if it were offered: then the reason is that passive's name.
         /// </summary>
         public static string Reason(CatalogIndex idx, ICollection<string> priorities, string offered, IDictionary<string, HeldItem> held)
         {
@@ -49,9 +49,9 @@ namespace EvolutionHelper.Shared
         }
 
         /// <summary>
-        /// Arma Dio lets you choose any passive: the passives that would be priority picks if a level-up offered them
-        /// (held ones too, until they're maxed; lying on the stage, banished or locked, they still count), as "Crown",
-        /// "Crown or Spinach", "Crown, Spinach +1 more"; null if there are none.
+        /// Arma Dio lets you choose a passive you don't hold yet: the ones you don't hold that would be priority picks if a
+        /// level-up offered them (lying on the stage, banished or locked, they still count), as "Crown", "Crown or
+        /// Spinach", "Crown, Spinach +1 more"; null if there are none.
         /// </summary>
         private static string AnyPassive(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held, HashSet<string> completed)
         {
@@ -59,7 +59,7 @@ namespace EvolutionHelper.Shared
             foreach (var item in idx.Catalog.Items)
             {
                 if (item == null || item.Id == null || !item.Passive || item.Evolved || idx.IsResult(item.Id)) continue;
-                if (held.TryGetValue(item.Id, out var h) && (h.IsMax || (h.MaxLevel > 0 && h.Level >= h.MaxLevel))) continue; // can't be offered
+                if (held.ContainsKey(item.Id)) continue; // Arma Dio only gives a passive you don't have
                 bool wanted = priorities.Contains(item.Id) || ForEvolution(idx, priorities, item.Id, held, completed) != null;
                 var name = idx.NameOf(item.Id);
                 if (wanted && !names.Contains(name)) names.Add(name);
