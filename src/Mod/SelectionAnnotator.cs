@@ -39,6 +39,8 @@ namespace EvolutionHelper
             public PickRating Rating;
             /// <summary>The look it was given last (it depends on the other cells too, see <see cref="RefreshLooks"/>).</summary>
             public CardLook Look;
+            /// <summary>A passive slot was free when the cell was filled (or the limits weren't known).</summary>
+            public bool PassiveSlotFree = true;
             public int PriorityVersion;
         }
 
@@ -70,6 +72,7 @@ namespace EvolutionHelper
         {
             item.Hint = item.ShortHint = item.Priority = null;
             item.Rating = null;
+            item.PassiveSlotFree = true;
             item.Warnings = new List<Advice.Warning>();
             if (!Mod.AnnotateCards.Value) return;
             var idx = CatalogBuilder.EnsureBuilt();
@@ -83,6 +86,7 @@ namespace EvolutionHelper
             item.Priority = PriorityLogic.Reason(idx, priorities, item.Id, held);
             item.Warnings = Advice.For(idx, item.Id, held, player, priorities, availability);
             item.Rating = PickRating.Rate(idx, item.Id, held, FloorItems.CurrentIds, priorities, availability, item.Warnings.Count > 0);
+            item.PassiveSlotFree = SlotLogic.Free(idx, held, Advice.Limits(player), true) != 0;
             if (item.Warnings.Count > 0)
             {
                 // The warning replaces the formula: it's what matters for this cell.
@@ -96,7 +100,7 @@ namespace EvolutionHelper
         private static void SetLook(Item item)
         {
             var ui = item.Ui;
-            item.Look = CardLooks.Of(item.Rating, NothingBetter());
+            item.Look = CardLooks.Of(item.Rating, Page());
             CardHighlight.Set(ui.transform, ui._Name, item.Look, ui._BackgroundImage, CardHighlight.Selection, new[]
             {
                 ui._Icon != null ? ui._Icon.gameObject : null,
@@ -107,21 +111,27 @@ namespace EvolutionHelper
 
         private static bool Shown(Item item) => item.Ui != null && !item.Ui.WasCollected && item.Ui.gameObject.activeInHierarchy;
 
-        /// <summary>No cell in the grid is rated above plain (D): new items that complete a set light up faintly.</summary>
-        private static bool NothingBetter()
+        /// <summary>The cells in the grid, for the ones whose look depends on the others (<see cref="PickRating.OnPage"/>):
+        /// when none is better than plain, what completes a set lights up faintly, and failing that some weapons do.</summary>
+        private static PickPage Page()
         {
-            // Every frame: no list (see PickRating.NothingAbovePlain).
+            // Every frame: no list.
+            var page = PickPage.Start(true);
             foreach (var item in Items.Values)
-                if (Shown(item) && item.Rating != null && item.Rating.Tier < PickTier.D) return false;
-            return true;
+            {
+                if (!Shown(item)) continue;
+                page.Add(item.Rating);
+                if (!item.PassiveSlotFree) page.PassiveSlotFree = false;
+            }
+            return page;
         }
 
         /// <summary>A cell's look depends on the others: bring each up to date.</summary>
         private static void RefreshLooks()
         {
-            bool nothingBetter = NothingBetter();
+            var page = Page();
             foreach (var item in Items.Values)
-                if (Shown(item) && CardLooks.Of(item.Rating, nothingBetter) != item.Look) SetLook(item);
+                if (Shown(item) && CardLooks.Of(item.Rating, page) != item.Look) SetLook(item);
         }
 
         private static CharacterController PlayerFor(WeaponSelectionItemUI ui)

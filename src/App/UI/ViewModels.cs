@@ -378,16 +378,18 @@ namespace VSEvolutionHelper.UI
 
         /// <summary>
         /// The choices on one page (a level-up, the pick-any-one grid): when none is rated above plain, a new item that
-        /// would complete an evolution with your inventory and what's lying on the stage pulses faintly (see
-        /// <see cref="PickRating.OnPage"/>).
+        /// would complete an evolution with your inventory and what's lying on the stage pulses faintly, and failing that
+        /// some weapons do (see <see cref="PickRating.OnPage"/>).
         /// </summary>
         public static void OnPage(IList<OptionVM> page)
         {
-            if (page == null || !PickRating.NothingAbovePlain(page.Select(v => v.Rating))) return;
+            if (page == null) return;
+            var summary = PickPage.Of(page.Select(v => v.Rating), RunSlots.PassiveSlotFree);
+            if (!summary.NothingBetter) return;
             foreach (var vm in page)
             {
                 if (vm.Rating == null) continue;
-                var tier = vm.Rating.OnPage(true);
+                var tier = vm.Rating.OnPage(summary);
                 if (tier != vm.Tier) ApplyTier(vm, tier);
             }
         }

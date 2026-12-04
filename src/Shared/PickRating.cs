@@ -14,7 +14,9 @@ namespace EvolutionHelper.Shared
     /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). D: anything else, other new items
     /// included. On a page where nothing is above D (a level-up or the Arma Dio grid), a new item that would complete an
     /// evolution with what's in your inventory and what's lying on the stage is a C instead, and so is a passive (new or
-    /// another level) whose weapon you hold or is lying on the stage (see <see cref="OnPage"/>).
+    /// another level) whose weapon you hold or is lying on the stage. If that still leaves every choice a D, the tie
+    /// goes to the weapons: with a passive slot free, those that evolve with a passive (Cross, with Clover); with none,
+    /// all of them (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
     /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
     /// </summary>
@@ -38,6 +40,15 @@ namespace EvolutionHelper.Shared
         /// that isn't made yet): a C on a page with nothing better too.</summary>
         public bool Pairs { get; set; }
 
+        /// <summary>A new weapon (D). Breaks a tie on a page where everything is a D (see <see cref="OnPage"/>).</summary>
+        public bool Weapon { get; set; }
+
+        /// <summary>A new weapon (D) with an evolution that needs a passive and can still be made this run.</summary>
+        public bool WithPassive { get; set; }
+
+        /// <summary>Lit up by the page rules (a C, on a page with nothing better), before any tie-break.</summary>
+        public bool Lit => Tier == PickTier.D && (Completable || Pairs);
+
         /// <summary>
         /// Rates taking <paramref name="offered"/>. <paramref name="warned"/>: a warning applies (F). Items lying on the
         /// stage count as pieces you have (they're free to pick up); <paramref name="priorities"/> should be the picks
@@ -56,12 +67,20 @@ namespace EvolutionHelper.Shared
             if (held == null || !held.ContainsKey(offered))
             {
                 string completes = null;
+                bool weapon = !idx.IsPassive(offered), withPassive = false;
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
                 {
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
                     if (completes == null && AllPieces(hint, onStage)) completes = hint.View.Name;
+                    if (weapon && !withPassive)
+                        foreach (var part in hint.Others)
+                            if (idx.IsPassive(part.Id)) withPassive = true;
                 }
-                return new PickRating { Tier = PickTier.D, For = completes, Completable = completes != null, Pairs = PairsWithWeapon(idx, offered, held, onStage) };
+                return new PickRating
+                {
+                    Tier = PickTier.D, For = completes, Completable = completes != null, Pairs = PairsWithWeapon(idx, offered, held, onStage),
+                    Weapon = weapon, WithPassive = withPassive,
+                };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -114,22 +133,55 @@ namespace EvolutionHelper.Shared
             part.State != PartState.Missing || (onStage != null && onStage.Contains(part.Id));
 
         public bool Same(PickRating other) =>
-            other != null && other.Tier == Tier && other.For == For && other.Completable == Completable && other.Pairs == Pairs;
+            other != null && other.Tier == Tier && other.For == For && other.Completable == Completable && other.Pairs == Pairs
+            && other.Weapon == Weapon && other.WithPassive == WithPassive;
 
         /// <summary>
-        /// The tier among the other choices on the same page (a level-up, the Arma Dio grid): when none of them is above
-        /// D (red ones don't count), a <see cref="Completable"/> new item, or a passive that <see cref="Pairs"/> with a
-        /// weapon, is a C. <paramref name="nothingBetter"/> comes from <see cref="NothingAbovePlain"/>.
+        /// The tier among the other choices on the same page (a level-up, the Arma Dio grid; see <see cref="PickPage"/>).
+        /// When none of them is above D (red ones don't count), a <see cref="Completable"/> new item, or a passive that
+        /// <see cref="Pairs"/> with a weapon, is a C. When that still leaves every choice a D, the tie goes to the new
+        /// weapons: with a passive slot free, those that evolve with a passive (<see cref="WithPassive"/>); with none
+        /// free, all of them.
         /// </summary>
-        public PickTier OnPage(bool nothingBetter) => nothingBetter && Tier == PickTier.D && (Completable || Pairs) ? PickTier.C : Tier;
-
-        /// <summary>No choice on the page is rated above D (S, A, B or C).</summary>
-        public static bool NothingAbovePlain(IEnumerable<PickRating> page)
+        public PickTier OnPage(PickPage page)
         {
-            if (page == null) return true;
-            foreach (var r in page)
-                if (r != null && r.Tier < PickTier.D) return false;
-            return true;
+            if (!page.NothingBetter || Tier != PickTier.D) return Tier;
+            if (Lit) return PickTier.C;
+            if (page.StillPlain && Weapon && (WithPassive || !page.PassiveSlotFree)) return PickTier.C;
+            return Tier;
+        }
+    }
+
+    /// <summary>
+    /// What the other choices on a page (a level-up, the Arma Dio / Candybox grid) mean for each of them (see
+    /// <see cref="PickRating.OnPage"/>). Built with <see cref="Start"/> and <see cref="Add"/>, one choice at a time (the
+    /// mod does it every frame, without a list).
+    /// </summary>
+    public struct PickPage
+    {
+        /// <summary>No choice is rated above D (red ones don't count).</summary>
+        public bool NothingBetter;
+        /// <summary>Nothing better, and the page rules light none of them up either: every choice is still a D.</summary>
+        public bool StillPlain;
+        /// <summary>A passive slot is free (or the limits aren't known).</summary>
+        public bool PassiveSlotFree;
+
+        public static PickPage Start(bool passiveSlotFree) =>
+            new PickPage { NothingBetter = true, StillPlain = true, PassiveSlotFree = passiveSlotFree };
+
+        public void Add(PickRating rating)
+        {
+            if (rating == null) return;
+            if (rating.Tier < PickTier.D) NothingBetter = StillPlain = false;
+            else if (rating.Lit) StillPlain = false;
+        }
+
+        public static PickPage Of(IEnumerable<PickRating> page, bool passiveSlotFree)
+        {
+            var result = Start(passiveSlotFree);
+            if (page != null)
+                foreach (var r in page) result.Add(r);
+            return result;
         }
     }
 }

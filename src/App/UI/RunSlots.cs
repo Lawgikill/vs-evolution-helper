@@ -53,6 +53,9 @@ namespace VSEvolutionHelper.UI
             return w == null ? null : SlotLogic.Sentence(_idx, w);
         }
 
+        /// <summary>A passive slot is free (true outside a run, or when the limits aren't known).</summary>
+        public static bool PassiveSlotFree => _idx == null || SlotLogic.Free(_idx, _held, Limits, true) != 0;
+
         /// <summary>"5/6", or null if the limit isn't known.</summary>
         public static string Count(bool passive)
         {

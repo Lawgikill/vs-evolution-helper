@@ -41,6 +41,8 @@ namespace EvolutionHelper
             public PickRating Rating;
             /// <summary>The look it was given last (it depends on the other cards too, see <see cref="RefreshLooks"/>).</summary>
             public CardLook Look;
+            /// <summary>A passive slot was free when the card was filled (or the limits weren't known).</summary>
+            public bool PassiveSlotFree = true;
             public int PriorityVersion;
             /// <summary>Reasons not to take it (lying on the stage, a slot the priority picks need): the card is greyed
             /// out and pulses red, with the warning on top.</summary>
@@ -75,6 +77,7 @@ namespace EvolutionHelper
             List<RichText.CardHint> lines = null;
             string priority = null;
             PickRating rating = null;
+            bool passiveSlotFree = true;
             var warnings = new List<Advice.Warning>();
             if (Mod.AnnotateCards.Value)
             {
@@ -89,11 +92,12 @@ namespace EvolutionHelper
                 priority = PriorityLogic.Reason(idx, priorities, id, held);
                 warnings = Advice.For(idx, id, held, player, priorities, availability);
                 rating = PickRating.Rate(idx, id, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0);
+                passiveSlotFree = SlotLogic.Free(idx, held, Advice.Limits(player), true) != 0;
             }
             var card = new Card
             {
                 Ui = ui, Index = index, Offered = id, Lines = lines, Description = ui._Description?.text,
-                Priority = priority, Rating = rating, PriorityVersion = PriorityPicks.Version, Warnings = warnings,
+                Priority = priority, Rating = rating, PassiveSlotFree = passiveSlotFree, PriorityVersion = PriorityPicks.Version, Warnings = warnings,
             };
             Cards[ui.Pointer] = card;
             RestoreSizing(ui._Description);
@@ -105,25 +109,31 @@ namespace EvolutionHelper
         /// the game draws it.</summary>
         private static void SetLook(Card c)
         {
-            c.Look = CardLooks.Of(c.Rating, NothingBetter());
+            c.Look = CardLooks.Of(c.Rating, Page());
             CardHighlight.Set(c.Ui.transform, NameText(c.Ui), c.Look, c.Ui._Background, CardHighlight.LevelUp, FadeParts(c.Ui));
         }
 
-        /// <summary>No card on the page is rated above plain (D): new items that complete a set light up faintly.</summary>
-        private static bool NothingBetter()
+        /// <summary>The cards on the page, for the ones whose look depends on the others (<see cref="PickRating.OnPage"/>):
+        /// when none is better than plain, what completes a set lights up faintly, and failing that some weapons do.</summary>
+        private static PickPage Page()
         {
-            // Every frame: no list (see PickRating.NothingAbovePlain).
+            // Every frame: no list.
+            var page = PickPage.Start(true);
             foreach (var c in Cards.Values)
-                if (Alive(c) && c.Rating != null && c.Rating.Tier < PickTier.D) return false;
-            return true;
+            {
+                if (!Alive(c)) continue;
+                page.Add(c.Rating);
+                if (!c.PassiveSlotFree) page.PassiveSlotFree = false;
+            }
+            return page;
         }
 
         /// <summary>A card's look depends on the others (filled one by one, rerolled): bring each up to date.</summary>
         private static void RefreshLooks()
         {
-            bool nothingBetter = NothingBetter();
+            var page = Page();
             foreach (var c in Cards.Values)
-                if (Alive(c) && CardLooks.Of(c.Rating, nothingBetter) != c.Look) SetLook(c);
+                if (Alive(c) && CardLooks.Of(c.Rating, page) != c.Look) SetLook(c);
         }
 
         /// <summary>What a warning greys out besides the text: the icon, name, level and "New!".</summary>
