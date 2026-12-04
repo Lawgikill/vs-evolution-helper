@@ -76,11 +76,13 @@ namespace EvolutionHelper.Shared
             public R Global = R.Yes;
             public Dictionary<string, R> ByChar;   // null: any character
             public Dictionary<string, R> ByStage;  // null: any stage
+            /// <summary>A rule on the character and the stage together ("this stage, or one of these characters"); null: none.</summary>
+            public Func<string, string, R> ByPair;
             public readonly List<string> Blockers = new List<string>();
             public readonly List<string> Notes = new List<string>();
             public string Progress;
             public UnlockEntry Entry;
-            public bool Specific => Restricted(ByChar) || Restricted(ByStage);
+            public bool Specific => Restricted(ByChar) || Restricted(ByStage) || ByPair != null;
             private static bool Restricted(Dictionary<string, R> d) => d != null && d.Values.Any(r => r != R.Yes);
         }
 
@@ -199,8 +201,8 @@ namespace EvolutionHelper.Shared
             foreach (var e in _evals)
             {
                 var entry = e.Entry ?? (e.Entry = MakeEntry(e));
-                var here = Min(e.Global, Best(e.ByChar, chars), Best(e.ByStage, stages));
-                var anywhere = Min(e.Global, Best(e.ByChar, _charUniverse), Best(e.ByStage, _stageUniverse));
+                var here = Judge(e, chars, stages);
+                var anywhere = Judge(e, _charUniverse, _stageUniverse);
                 var result = new UnlockEntry
                 {
                     Info = entry.Info,
@@ -225,7 +227,7 @@ namespace EvolutionHelper.Shared
                     int specific = 0, total = 0;
                     foreach (var e in _evals)
                     {
-                        if (Min(e.Global, Get(e.ByChar, c), Get(e.ByStage, s)) != R.Yes) continue;
+                        if (At(e, c, s) != R.Yes) continue;
                         total++;
                         if (e.Specific) specific++;
                     }
@@ -396,12 +398,31 @@ namespace EvolutionHelper.Shared
             e.Blockers.Add(missing.Count > 0 ? "Needs " + Join(missing) + " unlocked" : $"Needs {WeaponName(w0)} unlocked");
         }
 
+        // Ode to Castlevania. The game's data says Mirrors of Truth drop anywhere, but in play they only show up in its
+        // stage (any character) or for one of its characters (any stage). Its content's ids start with "TP_".
+        private const string MirrorOfTruth = "TP_MIRROR_OF_TRUTH";
+        private const string CastlevaniaStage = "TP_CASTLE";
+        private static bool IsCastlevaniaCharacter(string id) => id != null && id.StartsWith("TP_", StringComparison.Ordinal);
+
         private void FindItem(Eval e, UnlockInfo u, string item)
         {
+            if (item == MirrorOfTruth) { CastlevaniaOnly(e, "Mirrors of Truth"); return; }
             var where = StagesWithItem(item);
             if (where == null) { LocationUnknown(e, u); return; }
             RestrictStage(e, s => where.Contains(s) ? R.Yes : R.No);
             if (!where.Any(_unlockedStages.Contains)) e.Blockers.Add($"{ItemName(item)} is found in " + StageList(where) + " (not unlocked yet)");
+        }
+
+        /// <summary>Only in the Ode to Castlevania stage (any character), or with one of its characters (any stage).</summary>
+        private void CastlevaniaOnly(Eval e, string what)
+        {
+            var previous = e.ByPair;
+            Func<string, string, R> rule = (c, s) => s == CastlevaniaStage || IsCastlevaniaCharacter(c) ? R.Yes : R.No;
+            e.ByPair = previous == null ? rule : (c, s) => Min(previous(c, s), rule(c, s));
+            var stage = StageName(CastlevaniaStage);
+            AddNote(e, $"{what}: in {stage} with any character, or on any stage with an Ode to Castlevania character");
+            if (!_unlockedStages.Contains(CastlevaniaStage) && !_charUniverse.Any(IsCastlevaniaCharacter))
+                e.Blockers.Add($"Needs {stage} or an Ode to Castlevania character (neither unlocked yet)");
         }
 
         /// <summary>The data doesn't say where: go by the stage the unlock needs or its description names, else "maybe" anywhere.</summary>
@@ -721,6 +742,27 @@ namespace EvolutionHelper.Shared
         private static void AddNote(Eval e, string note)
         {
             if (!e.Notes.Contains(note)) e.Notes.Add(note);
+        }
+
+        /// <summary>The best any of these characters can do on any of these stages.</summary>
+        private static R Judge(Eval e, List<string> chars, List<string> stages)
+        {
+            if (e.ByPair == null) return Min(e.Global, Best(e.ByChar, chars), Best(e.ByStage, stages));
+            var best = R.No;
+            foreach (var c in chars)
+                foreach (var s in stages)
+                {
+                    var r = At(e, c, s);
+                    if (r > best) best = r;
+                }
+            return best;
+        }
+
+        /// <summary>One character on one stage.</summary>
+        private static R At(Eval e, string character, string stage)
+        {
+            var r = Min(e.Global, Get(e.ByChar, character), Get(e.ByStage, stage));
+            return e.ByPair == null ? r : Min(r, e.ByPair(character, stage));
         }
 
         private static R Get(Dictionary<string, R> d, string x) => d == null ? R.Yes : d.TryGetValue(x, out var r) ? r : R.No;
