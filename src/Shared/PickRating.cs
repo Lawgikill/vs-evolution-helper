@@ -40,7 +40,7 @@ namespace EvolutionHelper.Shared
         /// that isn't made yet): a C on a page with nothing better too.</summary>
         public bool Pairs { get; set; }
 
-        /// <summary>A new weapon (D). Breaks a tie on a page where everything is a D (see <see cref="OnPage"/>).</summary>
+        /// <summary>A new weapon (D), not Arma Dio. Breaks a tie on a page where everything is a D (see <see cref="OnPage"/>).</summary>
         public bool Weapon { get; set; }
 
         /// <summary>A new weapon (D) with an evolution that needs a passive and can still be made this run.</summary>
@@ -67,7 +67,8 @@ namespace EvolutionHelper.Shared
             if (held == null || !held.ContainsKey(offered))
             {
                 string completes = null;
-                bool weapon = !idx.IsPassive(offered), withPassive = false;
+                // Arma Dio is listed as a weapon, but it's a way to a passive: it doesn't break a tie.
+                bool weapon = !idx.IsPassive(offered) && offered != PriorityLogic.ArmaDio, withPassive = false;
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
                 {
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
