@@ -170,9 +170,12 @@ namespace EvolutionHelper.Shared
         /// <summary>As the stage screen shows it (<see cref="StageNames.Display"/>).</summary>
         public string StageName(string id) => StageNames.Display(id, DataStageName(id));
 
-        /// <summary>As the game's stage data has it, which is how unlock descriptions name it.</summary>
+        /// <summary>As the game's stage data has it.</summary>
         private string DataStageName(string id) =>
             id != null && _stages.TryGetValue(id, out var s) && !string.IsNullOrWhiteSpace(s.Name) ? s.Name : CatalogIndex.Prettify(id);
+
+        /// <summary>How unlock descriptions name the stage (<see cref="StageNames.InDescriptions"/>).</summary>
+        private string[] DescriptionNames(string id) => StageNames.InDescriptions(id, DataStageName(id));
 
         public string ItemName(string id) =>
             id != null && _items.TryGetValue(id, out var i) && !string.IsNullOrWhiteSpace(i.Name) ? i.Name : CatalogIndex.Prettify(StripRelic(id));
@@ -402,36 +405,49 @@ namespace EvolutionHelper.Shared
             e.Blockers.Add(missing.Count > 0 ? "Needs " + Join(missing) + " unlocked" : $"Needs {WeaponName(w0)} unlocked");
         }
 
-        // Ode to Castlevania. The game's data says these drop anywhere, but in play they only show up in its stage (any
-        // character) or for one of its characters (any stage). Its content's ids start with "TP_".
-        private static readonly Dictionary<string, string> CastlevaniaPickups = new Dictionary<string, string>
+        /// <summary>A DLC whose pickups only show up in its stages (any character) or for its characters (any stage).
+        /// Its content's ids start with <see cref="Prefix"/>.</summary>
+        private sealed class DlcRule
         {
-            { "TP_MIRROR_OF_TRUTH", "Mirrors of Truth" },
-            { "TP_HEART_REFRESH", "Heart Refresh" },
-            { "TP_KARMA_COIN", "Karma Coins" },
+            public string Name;
+            public string Prefix;
+            public string[] Stages;
+            public bool IsCharacter(string id) => id != null && id.StartsWith(Prefix, StringComparison.Ordinal);
+        }
+
+        private static readonly DlcRule Castlevania = new DlcRule { Name = "Ode to Castlevania", Prefix = "TP_", Stages = new[] { StageNames.Castlevania } };
+        private static readonly DlcRule OperationGuns = new DlcRule { Name = "Operation Guns", Prefix = "FB_", Stages = new[] { StageNames.Galuga, StageNames.Highway } };
+
+        // The game's data says these drop anywhere, but in play they only show up under their DLC's rule.
+        private static readonly Dictionary<string, KeyValuePair<string, DlcRule>> DlcPickups = new Dictionary<string, KeyValuePair<string, DlcRule>>
+        {
+            { "TP_MIRROR_OF_TRUTH", new KeyValuePair<string, DlcRule>("Mirrors of Truth", Castlevania) },
+            { "TP_HEART_REFRESH", new KeyValuePair<string, DlcRule>("Heart Refresh", Castlevania) },
+            { "TP_KARMA_COIN", new KeyValuePair<string, DlcRule>("Karma Coins", Castlevania) },
+            { "FB_GRENADE", new KeyValuePair<string, DlcRule>("Grenades", OperationGuns) },
+            { "FB_BARRIER", new KeyValuePair<string, DlcRule>("Barriers", OperationGuns) },
+            { "FB_RAPIDFIRE", new KeyValuePair<string, DlcRule>("Rapid Fires", OperationGuns) },
         };
-        private const string CastlevaniaStage = StageNames.Castlevania;
-        private static bool IsCastlevaniaCharacter(string id) => id != null && id.StartsWith("TP_", StringComparison.Ordinal);
 
         private void FindItem(Eval e, UnlockInfo u, string item)
         {
-            if (CastlevaniaPickups.TryGetValue(item, out var what)) { CastlevaniaOnly(e, what); return; }
+            if (DlcPickups.TryGetValue(item, out var dlc)) { DlcOnly(e, dlc.Key, dlc.Value); return; }
             var where = StagesWithItem(item);
             if (where == null) { LocationUnknown(e, u); return; }
             RestrictStage(e, s => where.Contains(s) ? R.Yes : R.No);
             if (!where.Any(_unlockedStages.Contains)) e.Blockers.Add($"{ItemName(item)} is found in " + StageList(where) + " (not unlocked yet)");
         }
 
-        /// <summary>Only in the Ode to Castlevania stage (any character), or with one of its characters (any stage).</summary>
-        private void CastlevaniaOnly(Eval e, string what)
+        /// <summary>Only in the DLC's stages (any character), or with one of its characters (any stage).</summary>
+        private void DlcOnly(Eval e, string what, DlcRule dlc)
         {
             var previous = e.ByPair;
-            Func<string, string, R> rule = (c, s) => s == CastlevaniaStage || IsCastlevaniaCharacter(c) ? R.Yes : R.No;
+            Func<string, string, R> rule = (c, s) => Array.IndexOf(dlc.Stages, s) >= 0 || dlc.IsCharacter(c) ? R.Yes : R.No;
             e.ByPair = previous == null ? rule : (c, s) => Min(previous(c, s), rule(c, s));
-            var stage = StageName(CastlevaniaStage);
-            AddNote(e, $"{what}: in the {stage} stage with any character, or on any stage with one of its characters");
-            if (!_unlockedStages.Contains(CastlevaniaStage) && !_charUniverse.Any(IsCastlevaniaCharacter))
-                e.Blockers.Add($"Needs the {stage} stage or one of its characters (neither unlocked yet)");
+            var stages = string.Join(" or ", dlc.Stages.Select(StageName));
+            AddNote(e, $"{what}: in {stages} with any character, or on any stage with an {dlc.Name} character");
+            if (!dlc.Stages.Any(_unlockedStages.Contains) && !_charUniverse.Any(dlc.IsCharacter))
+                e.Blockers.Add($"Needs {stages} or an {dlc.Name} character (none unlocked yet)");
         }
 
         /// <summary>The data doesn't say where: go by the stage the unlock needs or its description names, else "maybe" anywhere.</summary>
@@ -471,15 +487,19 @@ namespace EvolutionHelper.Shared
             if (text.Length < 4) return hints;
             var words = Words(text);
             // Longest names first, so "Abyss Foscari" isn't also read as "Lake Foscari" or similar.
-            foreach (var s in _stages.Values.Where(s => (s.Name ?? "").Trim().Length >= 4).OrderByDescending(s => s.Name.Length))
+            var names = new List<KeyValuePair<string, string>>(); // stage, a name descriptions use for it
+            foreach (var s in _stages.Values)
+                foreach (var n in DescriptionNames(s.Id))
+                    if ((n ?? "").Trim().Length >= 4) names.Add(new KeyValuePair<string, string>(s.Id, n.Trim()));
+            foreach (var pair in names.OrderByDescending(p => p.Value.Length))
             {
-                var name = s.Name.Trim();
+                var name = pair.Value;
                 if (name.StartsWith("A test", StringComparison.OrdinalIgnoreCase)) continue;
                 // "Castle Dracula" is "Dracula's Castle" in some descriptions: also accept every word of a longer name.
                 var nameWords = Words(name).Where(w => w.Length >= 3 && w != "the").ToList();
                 bool named = ContainsWord(text, name) || (nameWords.Count >= 2 && nameWords.All(words.Contains));
-                if (named && !hints.Any(h => DataStageName(h).IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0))
-                    hints.Add(s.Id);
+                if (named && !hints.Any(h => DescriptionNames(h).Any(n => (n ?? "").IndexOf(name, StringComparison.OrdinalIgnoreCase) >= 0)))
+                    hints.Add(pair.Key);
             }
             return hints;
         }
