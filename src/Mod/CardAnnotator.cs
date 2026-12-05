@@ -20,7 +20,7 @@ namespace EvolutionHelper
     /// </summary>
     internal static class CardAnnotator
     {
-        private const string Marker = "<link=\"evohelper\">";
+        internal const string Marker = "<link=\"evohelper\">";
         /// <summary>Line height for hint lines, in % of the hint text's (the card's line spacing still applies on top).</summary>
         internal static int HintLineHeight = 165;
         /// <summary>Hint text size on every card (the description's own size varies: the game shrinks long ones).</summary>
@@ -60,8 +60,8 @@ namespace EvolutionHelper
         private static readonly Dictionary<IntPtr, Card> Cards = new();
         private static readonly Dictionary<IntPtr, Sizing> Original = new(); // grows by one entry per card object
         private static bool _loggedError;
-        private static int _cardsLogged;
-        private static int _previewLogged;
+        /// <summary>Diagnostics logged so far, per kind of card ("card", "preview", "merchant").</summary>
+        private static readonly Dictionary<string, int> _logged = new();
         private static int _measuresLogged;
         /// <summary>Some card on the open page couldn't show all its hints at full size: make the cards taller.
         /// Stays set until the page closes, so the layout doesn't flip back and forth.</summary>
@@ -175,7 +175,7 @@ namespace EvolutionHelper
         /// </summary>
         /// <returns>False if hint lines had to be left out or shrunk, i.e. the card could use more room.</returns>
         public static bool Apply(TMP_Text tmp, List<RichText.CardHint> lines, bool preview = false, string priority = null,
-                                 List<Advice.Warning> warnings = null)
+                                 List<Advice.Warning> warnings = null, string logTag = null)
         {
             if (tmp == null || ((lines == null || lines.Count == 0) && priority == null && (warnings == null || warnings.Count == 0))) return true;
             lines = lines ?? new List<RichText.CardHint>();
@@ -257,11 +257,12 @@ namespace EvolutionHelper
             tmp.text = chosen;
 
             // Diagnostics for the first few cards of each kind per session (the real card's text box is the reference).
-            int logged = preview ? _previewLogged++ : _cardsLogged++;
+            var tag = logTag ?? (preview ? "preview" : "card");
+            _logged.TryGetValue(tag, out var logged);
+            _logged[tag] = logged + 1;
             if (logged < 4)
             {
                 tmp.ForceMeshUpdate(false, false);
-                var tag = preview ? "preview" : "card";
                 MelonLogger.Msg($"[{tag}] area {area.width:0.#}x{area.height:0.#} size {size:0.#} auto {Original[key].AutoSize} " +
                                 $"({tmp.fontSizeMin:0.#}-{tmp.fontSizeMax:0.#}) overflow {tmp.overflowMode} align {tmp.alignment} " +
                                 $"wrap {tmp.textWrappingMode} maxLines {tmp.maxVisibleLines} maxChars {tmp.maxVisibleCharacters} " +
@@ -320,7 +321,7 @@ namespace EvolutionHelper
             return m;
         }
 
-        private static void RestoreSizing(TMP_Text tmp)
+        internal static void RestoreSizing(TMP_Text tmp)
         {
             if (tmp == null || !Original.TryGetValue(tmp.Pointer, out var s)) return;
             tmp.enableAutoSizing = s.AutoSize;

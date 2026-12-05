@@ -67,6 +67,7 @@ namespace EvolutionHelper
 
         public const string LevelUp = "levelup";
         public const string Selection = "selection";
+        public const string Merchant = "merchant";
 
         private static readonly Dictionary<IntPtr, Lit> Cards = new();
         /// <summary>The CanvasGroups we added for greying out. Any other is the game's, and never touched.</summary>

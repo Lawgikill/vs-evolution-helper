@@ -22,6 +22,9 @@ namespace EvolutionHelper
             // The grid where you pick any passive (Arma Dio) or base weapon (Candybox).
             Hook(harmony, typeof(WeaponSelectionItemUI), nameof(WeaponSelectionItemUI.SetData), nameof(SelectionItem_Postfix));
             Hook(harmony, typeof(WeaponSelectionItemUI), nameof(WeaponSelectionItemUI.SetPenshinData), nameof(SelectionItem_Postfix));
+            // The merchant's shop: weapons and passives on sale, and the other things (eggs, relics) a card can sell.
+            Hook(harmony, typeof(ShopItemUI), nameof(ShopItemUI.SetWeaponData), nameof(ShopWeapon_Postfix));
+            Hook(harmony, typeof(ShopItemUI), nameof(ShopItemUI.SetItemData), nameof(ShopItem_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedData), nameof(DataChanged_Postfix));
             Hook(harmony, typeof(DataManager), nameof(DataManager.BuildConvertedDlcData), nameof(DataChanged_Postfix));
             // Unlocks: the save being applied, and new unlocks during play.
@@ -55,6 +58,17 @@ namespace EvolutionHelper
         {
             try { SelectionAnnotator.OnFilled(__instance, t); }
             catch (Exception ex) { CardAnnotator.LogOnce("Selection hints failed: " + ex); }
+        }
+
+        private static void ShopWeapon_Postfix(ShopItemUI __instance)
+        {
+            try { MerchantAnnotator.OnFilled(__instance); }
+            catch (Exception ex) { CardAnnotator.LogOnce("Merchant hints failed: " + ex); }
+        }
+
+        private static void ShopItem_Postfix(ShopItemUI __instance)
+        {
+            try { MerchantAnnotator.Forget(__instance); } catch { }
         }
 
         private static void ForgetCard_Postfix(LevelUpItemUI __instance)

@@ -92,6 +92,7 @@ namespace EvolutionHelper
         {
             CardAnnotator.LateUpdate();
             SelectionAnnotator.LateUpdate();
+            MerchantAnnotator.LateUpdate();
             try { CardHighlight.Pulse(); } catch (Exception ex) { CardAnnotator.LogOnce("Card highlight failed: " + ex.Message); }
             try { Screens.UpdateNote(); } catch (Exception ex) { CardAnnotator.LogOnce("Companion note failed: " + ex.Message); }
         }
