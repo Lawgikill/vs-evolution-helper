@@ -221,13 +221,12 @@ namespace EvolutionHelper.Shared
 
         /// <summary>
         /// The game wants every base weapon of an evolution at max level (Vandalier: Peachone and Ebony Wings;
-        /// Phieraggi: Phiera Der Tuphello and Eight The Sparrow). Where its data names only weapons as needing max it
-        /// leaves some out: add the rest. Where it names passives (Crimson Shroud's Metaglios, not Laurel), it means it.
+        /// Phieraggi: Phiera Der Tuphello and Eight The Sparrow). Its data leaves some out: where it names only one of
+        /// the weapons, and where it names passives that need max too (Muramasa: Stone Mask, and Night Sword as well;
+        /// Crimson Shroud: the Metaglios, and Laurel as well). Add the rest. Catalogs from older mods need this.
         /// </summary>
         private void MaxEveryWeapon(RecipeInfo r)
         {
-            foreach (var id in r.NeedMax)
-                if (IsPassive(id)) return;
             foreach (var id in r.Ingredients)
             {
                 var item = Item(id);

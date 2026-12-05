@@ -196,8 +196,9 @@ namespace EvolutionHelper
                 var req = L(d.requires);
                 var reqMax = L(d.requiresMax);
                 if (from.Count + req.Count + reqMax.Count == 0) continue;
-                // If the data names no max requirement, the game's rule is "base weapon at max level".
-                Add(type, from.Concat(req).Concat(reqMax).ToList(), reqMax.Count > 0 ? reqMax : from);
+                // The base weapon always needs max level; requiresMax adds to that (Muramasa: Night Sword and Stone
+                // Mask, the game's tip only names the extra "Requires Max: Stone Mask").
+                Add(type, from.Concat(req).Concat(reqMax).ToList(), from.Concat(reqMax));
             }
 
             // 2) Base weapons that point at an evolution (evoInto + evoSynergy) not covered above.

@@ -199,6 +199,7 @@ namespace EvolutionHelper.Shared
             if (idx == null || offered == null) return null;
             if (held != null && held.ContainsKey(offered)) return null;
             if (idx.IsResult(offered)) return null;
+            if (offered == PriorityLogic.ArmaDio) return null; // it never takes a slot: you get a passive from it instead
             if (PriorityLogic.Reason(idx, priorities, offered, held) != null) return null; // wanted itself
             if (UnionSecondHalf(idx, offered, held, onStage, availability, limits) != null) return null; // the union gives the slot back
             bool passive = idx.IsPassive(offered);
