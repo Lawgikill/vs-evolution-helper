@@ -34,6 +34,13 @@ namespace EvolutionHelper
         private static PausePage _pause;            // where the original map lives (and whether you have the map)
         private static float _nextRefresh, _nextFind, _nextLayout;
         private static bool _failed;
+        /// <summary>Failures in a row (a good redraw resets it): after <see cref="MaxFailures"/> the minimap is off for
+        /// the session (until it's switched off and on again).</summary>
+        private static int _failures;
+        private const int MaxFailures = 3;
+        private static float _retryAt;
+        private static IntPtr _lastHud;              // a new HUD means a new run: its pause page is looked up again
+        private static int _hudScene;                // the HUD's scene, where the run's own pause page is
         private static bool _zoomRestored;
         private static Button _zoomIn, _zoomOut;
         private static MainGamePage _hud;
@@ -48,11 +55,20 @@ namespace EvolutionHelper
         /// <summary>Every frame.</summary>
         public static void Tick(bool inRun)
         {
-            if (_failed) return;
+            if (_failed || Time.unscaledTime < _retryAt) return;
             try
             {
                 var gm = GM.Core;
                 var hud = inRun && gm != null ? gm.MainUI : null;
+                if (hud != null && hud.Pointer != _lastHud)
+                {
+                    // A new run. The last run's pause page can still be around for a moment, and a map copied from it
+                    // points at that run's objects (the game's redraw then failed on one already gone).
+                    _lastHud = hud.Pointer;
+                    _hudScene = hud.gameObject.scene.handle;
+                    _pause = null;
+                    _nextFind = 0f;
+                }
                 if (hud == null || !HasMap() || !Mod.ShowMinimap.Value || gm.IsInPauseGameState || gm.HideMapInPause)
                 {
                     SetVisible(false);
@@ -72,10 +88,33 @@ namespace EvolutionHelper
             }
             catch (Exception ex)
             {
-                _failed = true;
-                MelonLogger.Warning("Minimap failed, it's off for this session: " + ex);
                 try { Remove(); } catch { }
+                // Made again from a freshly found pause page in a moment, unless it keeps failing.
+                _pause = null;
+                _nextFind = 0f;
+                if (++_failures >= MaxFailures)
+                {
+                    _failed = true;
+                    MelonLogger.Warning($"Minimap failed {_failures} times in a row, it's off for this session (switch it off and on to try again): " + ex);
+                }
+                else
+                {
+                    _retryAt = Time.unscaledTime + 3f;
+                    MelonLogger.Warning($"Minimap failed ({_failures}/{MaxFailures}), making it again in 3 s: " + ex);
+                }
             }
+        }
+
+        /// <summary>Switched on again: a minimap that gave up gets another go.</summary>
+        private static void Rearm()
+        {
+            if (!_failed && _failures == 0) return;
+            _failed = false;
+            _failures = 0;
+            _retryAt = 0f;
+            _pause = null;
+            _nextFind = 0f;
+            MelonLogger.Msg("Minimap: trying again");
         }
 
         /// <summary>
@@ -85,6 +124,7 @@ namespace EvolutionHelper
         public static void Apply(MinimapState m)
         {
             if (m == null) return;
+            if (m.On && !Mod.ShowMinimap.Value) Rearm();
             Mod.ShowMinimap.Value = m.On;
             Mod.MinimapWidth.Value = Mathf.Clamp(m.Width, 100f, 800f);
             Mod.MinimapOpacity.Value = Mathf.Clamp(m.Opacity, 0.1f, 1f);
@@ -135,6 +175,7 @@ namespace EvolutionHelper
         public static void Toggle()
         {
             Mod.ShowMinimap.Value = !Mod.ShowMinimap.Value;
+            if (Mod.ShowMinimap.Value) Rearm();
             MelonPreferences.Save();
             MelonLogger.Msg("Minimap " + (Mod.ShowMinimap.Value ? "on" : "off"));
             _nextRefresh = 0f;
@@ -166,12 +207,19 @@ namespace EvolutionHelper
             _pause = null;
             if (Time.unscaledTime < _nextFind) return null;
             _nextFind = Time.unscaledTime + 2f;
+            // The one in the run's own scene if there is one (the last run's may still be there for a moment), else any.
             var all = Resources.FindObjectsOfTypeAll(Il2CppType.Of<PausePage>());
+            PausePage any = null;
             for (int i = 0; i < all.Length; i++)
             {
                 var p = all[i]?.TryCast<PausePage>();
-                if (p != null && p.gameObject.scene.IsValid()) { _pause = p; break; }
+                if (p == null) continue;
+                var scene = p.gameObject.scene;
+                if (!scene.IsValid()) continue;
+                if (_hudScene != 0 && scene.handle == _hudScene) { _pause = p; break; }
+                if (any == null) any = p;
             }
+            if (_pause == null) _pause = any;
             if (_pause == null) Waiting("no pause page in the scene");
             return _pause;
         }
@@ -380,6 +428,7 @@ namespace EvolutionHelper
             _map.Populate();
             sw.Stop();
             double ms = sw.Elapsed.TotalMilliseconds;
+            _failures = 0;
             _refreshes++;
             _totalMs += ms;
             if (ms > _worstMs) _worstMs = ms;
