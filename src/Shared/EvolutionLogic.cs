@@ -156,8 +156,25 @@ namespace EvolutionHelper.Shared
             {
                 if (r.Ingredients == null) r.Ingredients = new List<string>();
                 if (r.NeedMax == null) r.NeedMax = new List<string>();
+                MaxEveryWeapon(r);
                 Add(_byResult, r.Result, r);
                 foreach (var ing in r.Ingredients.Distinct()) Add(_byIngredient, ing, r);
+            }
+        }
+
+        /// <summary>
+        /// The game wants every base weapon of an evolution at max level (Vandalier: Peachone and Ebony Wings;
+        /// Phieraggi: Phiera Der Tuphello and Eight The Sparrow). Where its data names only weapons as needing max it
+        /// leaves some out: add the rest. Where it names passives (Crimson Shroud's Metaglios, not Laurel), it means it.
+        /// </summary>
+        private void MaxEveryWeapon(RecipeInfo r)
+        {
+            foreach (var id in r.NeedMax)
+                if (IsPassive(id)) return;
+            foreach (var id in r.Ingredients)
+            {
+                var item = Item(id);
+                if (item != null && !item.Passive && !item.Evolved && !r.NeedMax.Contains(id)) r.NeedMax.Add(id);
             }
         }
 
