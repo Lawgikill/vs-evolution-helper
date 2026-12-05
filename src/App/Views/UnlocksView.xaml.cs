@@ -23,7 +23,6 @@ namespace VSEvolutionHelper.Views
         private bool _picked;                // the user chose; stop following the game's last selection
         private bool _filling;
         private string _group = All;
-
         public UnlocksView()
         {
             InitializeComponent();
@@ -239,18 +238,79 @@ namespace VSEvolutionHelper.Views
             NotYetList.ItemsSource = notYet;
             NotYetPanel.Visibility = notYet.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            var best = Diverse(plan.Best.Where(b => !(b.Character == _character && b.Stage == _stage)), 6)
-                .Select(b => new ComboVM
+            RenderBest(plan, searching);
+        }
+
+        /// <summary>
+        /// The combinations worth playing. A stage picked: your characters ranked for that stage (the one you picked
+        /// marked). Only a character picked: your stages ranked for it. Neither: the best pairs overall. Ranked by the
+        /// unlocks they can work on that need a particular character or stage, then by all they can work on.
+        /// </summary>
+        private void RenderBest(UnlockPlan plan, bool searching)
+        {
+            bool byStage = _stage != null;
+            bool byCharacter = !byStage && _character != null;
+            const int Shown = 8;
+            List<ComboScore> ranked;
+            string mine = null; // your pick, if it isn't in the list
+            if (byStage || byCharacter)
+            {
+                var all = plan.Best.Where(b => byStage ? b.Stage == _stage : b.Character == _character).ToList();
+                ranked = all.Take(Shown).ToList();
+                var name = byStage ? _planner.StageName(_stage) : _planner.CharacterName(_character);
+                BestHeader.Text = (byStage ? "BEST CHARACTERS FOR " : "BEST STAGES FOR ") + name.ToUpperInvariant();
+                BestHelp.Text = byStage
+                    ? $"Your characters, ranked by how many unlocks they can work on in {name} that need a particular character or stage. Click one to pick it."
+                    : $"Your stages, ranked by how many unlocks {name} can work on there that need a particular character or stage. Click one to pick it.";
+                if (_character != null && _stage != null && !ranked.Any(b => b.Character == _character && b.Stage == _stage))
                 {
-                    Character = b.Character,
-                    Stage = b.Stage,
-                    Title = $"{_planner.CharacterName(b.Character)} · {_planner.StageName(b.Stage)}",
-                    Subtitle = $"{b.Specific} need this setup · {b.Total} in all" + (b.NeedsPurchase ? $" · buy for {_planner.PriceOf(b.Character):N0} gold" : ""),
-                    ToolTip = b.NeedsPurchase ? "You've unlocked this character but haven't bought them yet" : null,
+                    var pick = all.FirstOrDefault(b => b.Character == _character && b.Stage == _stage);
+                    var who = byStage ? _planner.CharacterName(_character) : _planner.StageName(_stage);
+                    mine = pick == null
+                        ? $" Your pick, {who}, has nothing here that needs a particular setup."
+                        : $" Your pick, {who}, is number {all.IndexOf(pick) + 1} of {all.Count} ({pick.Specific} need this setup).";
+                }
+                if (ranked.Count == 0)
+                    BestHelp.Text = byStage
+                        ? $"No character of yours has an unlock in {name} that needs a particular character or stage: anyone works the same there."
+                        : $"{name} has no unlock left that needs a particular stage or this character: anywhere works the same.";
+                else if (mine != null)
+                    BestHelp.Text += mine;
+            }
+            else
+            {
+                ranked = Diverse(plan.Best, 6);
+                BestHeader.Text = "BEST COMBINATIONS FOR YOU";
+                BestHelp.Text = "Character and stage pairs that can work on the most unlocks needing that particular character or stage. Click one to pick it.";
+            }
+
+            var best = ranked
+                .Select(b =>
+                {
+                    bool current = b.Character == _character && b.Stage == _stage;
+                    var title = byStage ? _planner.CharacterName(b.Character)
+                        : byCharacter ? _planner.StageName(b.Stage)
+                        : $"{_planner.CharacterName(b.Character)} · {_planner.StageName(b.Stage)}";
+                    return new ComboVM
+                    {
+                        Character = b.Character,
+                        Stage = b.Stage,
+                        Title = title + (current ? "  ✓" : ""),
+                        Subtitle = $"{b.Specific} need this setup · {b.Total} in all" + (b.NeedsPurchase ? $" · buy for {_planner.PriceOf(b.Character):N0} gold" : ""),
+                        ToolTip = Tip(current ? "Your current pick" : null,
+                                      b.NeedsPurchase ? "You've unlocked this character but haven't bought them yet" : null),
+                    };
                 })
                 .ToList();
             Best.ItemsSource = best;
-            BestPanel.Visibility = best.Count > 0 && !searching ? Visibility.Visible : Visibility.Collapsed;
+            bool scoped = byStage || byCharacter;
+            BestPanel.Visibility = (best.Count > 0 || scoped) && !searching ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private static string Tip(params string[] parts)
+        {
+            var text = string.Join(". ", parts.Where(p => p != null));
+            return text.Length == 0 ? null : text;
         }
 
         /// <summary>"2 unlocks match "yellow sign" (sorted below for Antonio in Mad Forest). Already done: ..."</summary>

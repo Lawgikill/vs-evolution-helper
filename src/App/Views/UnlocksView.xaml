@@ -35,9 +35,8 @@
 
                 <StackPanel x:Name="Sections">
                     <StackPanel x:Name="BestPanel">
-                        <TextBlock Text="BEST COMBINATIONS FOR YOU" Style="{StaticResource SectionHeader}" Margin="0,10,0,2" />
-                        <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
-                                   Text="Character and stage pairs that can work on the most unlocks needing that particular character or stage. Click one to pick it." />
+                        <TextBlock x:Name="BestHeader" Text="BEST COMBINATIONS FOR YOU" Style="{StaticResource SectionHeader}" Margin="0,10,0,2" />
+                        <TextBlock x:Name="BestHelp" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6" />
                         <ItemsControl x:Name="Best" ItemTemplate="{StaticResource ComboTemplate}" ItemsPanel="{StaticResource WrapPanelTemplate}" />
                     </StackPanel>
 
