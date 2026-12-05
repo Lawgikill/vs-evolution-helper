@@ -75,8 +75,9 @@ namespace EvolutionHelper
                 {
                     _nextState = now + StateSeconds;
                     var state = GameState.Capture();
-                    if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); } // refresh for this run
-                    if (!state.InRun && _inRun) UnlockGuideBuilder.ProgressSoon(); // a run just ended: unlocks may have changed
+                    if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); BanishTracker.NewRun(state); } // refresh for this run
+                    if (!state.InRun && _inRun) { UnlockGuideBuilder.ProgressSoon(); BanishTracker.EndRun(); } // a run just ended: unlocks may have changed
+                    if (state.InRun) BanishTracker.Tick(state);
                     _inRun = state.InRun;
                     Bridge.PublishState(state);
                 }

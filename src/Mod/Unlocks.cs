@@ -91,5 +91,24 @@ namespace EvolutionHelper
         }
 
         public static void NewRun() => _loggedPool = false;
+
+        /// <summary>Sealed items (incl. DLC content switched off); empty if the save isn't available.</summary>
+        public static HashSet<string> Sealed()
+        {
+            var result = new HashSet<string>();
+            try
+            {
+                var config = Options?.Config;
+                if (config == null) return result;
+                void Add(Il2CppSystem.Collections.Generic.List<WeaponType> l)
+                {
+                    if (l != null) for (int i = 0; i < l.Count; i++) result.Add(l[i].ToString());
+                }
+                Add(config.SealedWeapons);
+                Add(config.ContentGroupSealedWeapons);
+            }
+            catch { }
+            return result;
+        }
     }
 }

@@ -103,6 +103,9 @@ namespace EvolutionHelper.Shared
         public int MaxLevel { get; set; }
         public string Group { get; set; }       // ContentGroupType: BASE, MOONSPELL, FOSCARI, ...
         public bool Hidden { get; set; }
+        /// <summary>Never offered on level-ups (the game's isSpecialOnly): found lying on some stages (Metaglio Left,
+        /// Silver Ring), dropped (Weapon Power-Up) or sold by a merchant. See <see cref="FloorOnly"/>.</summary>
+        public bool SpecialOnly { get; set; }
     }
 
     /// <summary>An evolution or union: hold every ingredient (NeedMax ones at max level) and open a chest.</summary>
@@ -196,6 +199,31 @@ namespace EvolutionHelper.Shared
         /// allowed for this stage and character), or null if unknown.
         /// </summary>
         public List<string> Pool { get; set; }
+        /// <summary>What was banished this run (on level-ups), in the order it happened; null from older mods.</summary>
+        public List<string> Banished { get; set; }
+    }
+
+    /// <summary>
+    /// The banishes of the last few runs, newest first: %LOCALAPPDATA%\VSEvolutionHelper\banished.json. The mod writes it
+    /// as a run goes (so it's kept even when the companion isn't open); the companion only reads it.
+    /// </summary>
+    public sealed class BanishLog
+    {
+        public const string FileName = "banished.json";
+        public const int MaxRuns = 20;
+        public int Schema { get; set; } = 1;
+        public List<BanishedRun> Runs { get; set; } = new List<BanishedRun>();
+    }
+
+    public sealed class BanishedRun
+    {
+        /// <summary>When the run started, UTC, round-trip format ("o").</summary>
+        public string Started { get; set; }
+        public string Character { get; set; }
+        /// <summary>The stage's name, as the game shows it.</summary>
+        public string Stage { get; set; }
+        /// <summary>Weapon and passive ids, in the order they were banished.</summary>
+        public List<string> Banished { get; set; } = new List<string>();
     }
 
     /// <summary>A weapon or passive lying on the stage. Rounded, so it only changes when the answer does.</summary>

@@ -35,7 +35,7 @@ namespace VSEvolutionHelper.UI
             _held = live ? EvolutionLogic.HeldMap(state.Held) : new Dictionary<string, HeldItem>();
             _availability = availability;
             Limits = live ? new SlotLimits { Weapons = state.MaxWeapons, Passives = state.MaxPassives } : new SlotLimits();
-            OutOfReach = live ? SlotLogic.OutOfReach(idx, PriorityStore.Ids.ToList(), _held, StageItems.Ids, Limits) : new Dictionary<string, string>();
+            OutOfReach = live ? SlotLogic.OutOfReach(idx, PriorityStore.Ids.ToList(), _held, StageItems.Ids, Limits, availability) : new Dictionary<string, string>();
             Shut = live ? SlotLogic.Shut(idx, _held, StageItems.Ids, Limits) : new HashSet<string>();
         }
 

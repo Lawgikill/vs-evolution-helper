@@ -47,10 +47,10 @@ namespace EvolutionHelper
             return limits;
         }
 
-        /// <summary>The priority picks that can still be made: one that needs a slot that's no longer there stops
-        /// lighting up its ingredients.</summary>
+        /// <summary>The priority picks that can still be made: one that needs a slot that's no longer there, or a piece
+        /// that can't show up this run (a Metaglio on a stage without one), stops lighting up its ingredients.</summary>
         public static HashSet<string> Priorities(CatalogIndex idx, Dictionary<string, HeldItem> held, CharacterController player) =>
-            SlotLogic.Reachable(idx, PriorityPicks.Ids, held, FloorItems.CurrentIds, Limits(player));
+            SlotLogic.Reachable(idx, PriorityPicks.Ids, held, FloorItems.CurrentIds, Limits(player), GameState.AvailabilityNow(idx, held));
 
         /// <summary>Why not to take <paramref name="offered"/>, if anything: it's lying on the stage (new: it would take
         /// a slot; held: the copies there max it, so this level is lost), and/or it would take a slot the priority picks

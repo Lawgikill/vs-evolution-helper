@@ -124,6 +124,7 @@ namespace EvolutionHelper
                         MaxLevel = levelCount[type],
                         Group = d.contentGroup.ToString(),
                         Hidden = d.hidden || d.alwaysHidden,
+                        SpecialOnly = d.isSpecialOnly,
                     });
                 }
 

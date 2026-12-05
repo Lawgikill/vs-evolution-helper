@@ -79,10 +79,18 @@ namespace EvolutionHelper
         {
             if (idx == null) return Availability.Everything;
             var pool = Unlocks.Pool();
-            if (pool != null && onScreen != null) pool.AddRange(onScreen);
+            // Items only found lying on some stages (Metaglio Left) come from this stage or a pick screen; so do the choices
+            // on screen (the game may hold them out of its store meanwhile).
+            var extra = new List<string>(FloorItems.CurrentIds);
+            if (onScreen != null) extra.AddRange(onScreen);
             // Nothing new of a kind whose slots are all taken can come (except what's lying on the stage).
-            var shut = SlotLogic.Shut(idx, held, FloorItems.CurrentIds, Advice.Limits(MainPlayer()));
-            return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked).Without(idx, shut);
+            var limits = Advice.Limits(MainPlayer());
+            var shut = SlotLogic.Shut(idx, held, FloorItems.CurrentIds, limits);
+            return Availability.ForRun(idx, held?.Keys, pool, idx.Catalog.Unlocked)
+                .WithoutFloorOnly(idx, held?.Keys)
+                .With(idx, extra)
+                .Without(idx, shut)
+                .WithRoom(idx, held, FloorItems.CurrentIds, limits);
         }
 
         private static string StageName(Il2CppVampireSurvivors.Framework.GameManager gm)

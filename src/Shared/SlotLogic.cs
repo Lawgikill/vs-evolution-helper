@@ -105,42 +105,81 @@ namespace EvolutionHelper.Shared
         }
 
         /// <summary>
-        /// Priority picks that can't be made anymore because they need more weapon or passive slots than are left:
-        /// pick id → why ("no weapon slot left for Pentagram"). Empty when the limits aren't known.
+        /// Priority picks that can't be made anymore: they need more weapon or passive slots than are left, or a piece
+        /// that can't show up this run (with <paramref name="availability"/>: locked, banished, or only found lying on
+        /// some stages and not on this one, like the Metaglios for Crimson Shroud). Pick id → why ("no weapon slot
+        /// left for Pentagram"). The slot check needs the limits; the other doesn't.
         /// </summary>
         public static Dictionary<string, string> OutOfReach(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
-                                                            ICollection<string> onStage, SlotLimits limits)
+                                                            ICollection<string> onStage, SlotLimits limits, Availability availability = null)
         {
             var result = new Dictionary<string, string>();
-            if (idx == null || priorities == null || limits == null || !limits.Known) return result;
+            if (idx == null || priorities == null) return result;
+            bool slotsKnown = limits != null && limits.Known;
             foreach (var root in priorities)
             {
                 var needs = Needs(idx, root, held, onStage);
                 if (needs == null || needs.Count == 0) continue;
-                foreach (var passive in new[] { false, true })
-                {
-                    int free = Free(idx, held, limits, passive);
-                    if (free < 0) continue;
-                    var kind = OfKind(idx, needs, passive);
-                    if (kind.Count <= free) continue;
-                    var names = Names(idx, kind, " and ");
-                    result[root] = free == 0
-                        ? $"no {Kind(passive)} slot left for {names}"
-                        : $"needs {kind.Count} {Kind(passive)} slots ({names}), only {free} left";
-                    break;
-                }
+                if (slotsKnown)
+                    foreach (var passive in new[] { false, true })
+                    {
+                        int free = Free(idx, held, limits, passive);
+                        if (free < 0) continue;
+                        var kind = OfKind(idx, needs, passive);
+                        if (kind.Count <= free) continue;
+                        var names = Names(idx, kind, " and ");
+                        result[root] = free == 0
+                            ? $"no {Kind(passive)} slot left for {names}"
+                            : $"needs {kind.Count} {Kind(passive)} slots ({names}), only {free} left";
+                        break;
+                    }
+                if (result.ContainsKey(root) || availability == null || Needs(idx, root, held, onStage, availability) != null) continue;
+                result[root] = CantShowUp(idx, root, held, onStage, availability);
             }
             return result;
+        }
+
+        /// <summary>"Metaglio Left and Metaglio Right aren't on this stage (level-ups never offer them)", or "Spellbinder
+        /// can't show up this run": what keeps <paramref name="root"/> from being made.</summary>
+        private static string CantShowUp(CatalogIndex idx, string root, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                         Availability availability)
+        {
+            var missing = new List<string>();
+            Unobtainable(idx, root, held ?? new Dictionary<string, HeldItem>(), EvolutionLogic.CompletedResults(idx, held), onStage, availability,
+                         missing, new HashSet<string>());
+            if (missing.Count == 0) return "a piece can't show up this run";
+            bool allFloorOnly = true;
+            foreach (var id in missing)
+                if (!FloorOnly.Is(idx.Item(id))) allFloorOnly = false;
+            var names = Names(idx, missing, " and ");
+            if (allFloorOnly)
+                return names + (missing.Count == 1 ? " isn't on this stage (level-ups never offer it)" : " aren't on this stage (level-ups never offer them)");
+            return names + " can't show up this run";
+        }
+
+        private static void Unobtainable(CatalogIndex idx, string id, IDictionary<string, HeldItem> held, HashSet<string> completed,
+                                         ICollection<string> onStage, Availability availability, List<string> missing, HashSet<string> visiting)
+        {
+            if (held.ContainsKey(id) || completed.Contains(id) || (onStage != null && onStage.Contains(id))) return;
+            if (!idx.IsResult(id))
+            {
+                if (!availability.CanGet(id) && !missing.Contains(id)) missing.Add(id);
+                return;
+            }
+            if (!visiting.Add(id)) return;
+            foreach (var recipe in idx.RecipesProducing(id))
+                foreach (var ingredient in recipe.Ingredients)
+                    Unobtainable(idx, ingredient, held, completed, onStage, availability, missing, visiting);
         }
 
         /// <summary>The priority picks without those that are out of reach (see <see cref="OutOfReach"/>), keeping the
         /// whole list for Arma Dio (<see cref="ReachablePicks.All"/>).</summary>
         public static ReachablePicks Reachable(CatalogIndex idx, ICollection<string> priorities, IDictionary<string, HeldItem> held,
-                                               ICollection<string> onStage, SlotLimits limits)
+                                               ICollection<string> onStage, SlotLimits limits, Availability availability = null)
         {
             var reachable = new List<string>();
             if (priorities == null) return new ReachablePicks(reachable, reachable);
-            var gone = OutOfReach(idx, priorities, held, onStage, limits);
+            var gone = OutOfReach(idx, priorities, held, onStage, limits, availability);
             foreach (var p in priorities)
                 if (!gone.ContainsKey(p)) reachable.Add(p);
             return new ReachablePicks(reachable, priorities);
@@ -161,6 +200,7 @@ namespace EvolutionHelper.Shared
             if (held != null && held.ContainsKey(offered)) return null;
             if (idx.IsResult(offered)) return null;
             if (PriorityLogic.Reason(idx, priorities, offered, held) != null) return null; // wanted itself
+            if (UnionSecondHalf(idx, offered, held, onStage, availability, limits) != null) return null; // the union gives the slot back
             bool passive = idx.IsPassive(offered);
             // The priority picks come first: even something that evolves what you hold mustn't take their slot.
             var forPicks = Squeeze(idx, held, onStage, priorities, limits, availability, passive, build: false);
@@ -250,6 +290,41 @@ namespace EvolutionHelper.Shared
                 warning.Items.Add(item);
                 warning.For[item] = root;
             }
+        }
+
+        /// <summary>
+        /// <paramref name="offered"/> is the second half of a union: a new weapon whose union partner (every other weapon
+        /// in it) you hold, like Phiera Der Tuphello with Eight The Sparrow (Phieraggi). Returns the union's id, else null.
+        /// The union's passives don't need to be held, but must be able to show up this run: held, lying on the stage, or
+        /// else in the run's pool (not locked or banished) with a passive slot free for them. The union makes its
+        /// weapons one, so the slot it takes comes back.
+        /// </summary>
+        public static string UnionSecondHalf(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held,
+                                             ICollection<string> onStage, Availability availability, SlotLimits limits)
+        {
+            if (idx == null || offered == null || idx.IsPassive(offered) || held == null || held.ContainsKey(offered)) return null;
+            HashSet<string> completed = null;
+            foreach (var recipe in idx.RecipesUsing(offered))
+            {
+                if (idx.KindOf(recipe) != "Union" || held.ContainsKey(recipe.Result)) continue;
+                if (completed == null) completed = EvolutionLogic.CompletedResults(idx, held);
+                if (completed.Contains(recipe.Result)) continue;
+                bool ok = true;
+                int passivesNeeded = 0;
+                foreach (var part in recipe.Ingredients)
+                {
+                    if (part == offered || held.ContainsKey(part)) continue;
+                    if (!idx.IsPassive(part)) { ok = false; break; } // the other half isn't held
+                    if (onStage != null && onStage.Contains(part)) continue; // picked up there, it needs no slot
+                    if (availability != null && !availability.CanGet(part)) { ok = false; break; } // locked or banished
+                    passivesNeeded++;
+                }
+                // A slot for each passive still to come (-1: the limits aren't known, so as far as we know there is).
+                int freePassives = Free(idx, held, limits, true);
+                if (ok && passivesNeeded > 0 && freePassives >= 0 && passivesNeeded > freePassives) ok = false;
+                if (ok) return recipe.Result;
+            }
+            return null;
         }
 
         /// <summary>Taking <paramref name="offered"/> moves an evolution forward together with something you hold, or

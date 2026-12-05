@@ -91,6 +91,8 @@ namespace EvolutionHelper.Shared
         private readonly CatalogIndex _idx;
 
         private readonly Dictionary<string, CharacterInfo> _chars = new Dictionary<string, CharacterInfo>();
+        /// <summary>Data name → shown name, for characters the selection screen names differently (<see cref="CharacterNames"/>).</summary>
+        private readonly Dictionary<string, string> _renamedChars = new Dictionary<string, string>();
         private readonly Dictionary<string, StageInfo> _stages = new Dictionary<string, StageInfo>();
         private readonly Dictionary<string, NamedInfo> _items = new Dictionary<string, NamedInfo>();
         private readonly Dictionary<string, string> _arcanas = new Dictionary<string, string>();
@@ -115,6 +117,11 @@ namespace EvolutionHelper.Shared
             _idx = idx;
 
             foreach (var c in _guide.Characters ?? new List<CharacterInfo>()) if (c?.Id != null) _chars[c.Id] = c;
+            foreach (var c in _chars.Values)
+            {
+                var shown = CharacterName(c.Id);
+                if (!string.IsNullOrWhiteSpace(c.Name) && shown != c.Name) _renamedChars[c.Name] = shown;
+            }
             foreach (var s in _guide.Stages ?? new List<StageInfo>()) if (s?.Id != null) _stages[s.Id] = s;
             foreach (var i in _guide.Items ?? new List<NamedInfo>()) if (i?.Id != null) _items[i.Id] = i;
             foreach (var a in _guide.Arcanas ?? new List<NamedInfo>())
@@ -164,7 +171,11 @@ namespace EvolutionHelper.Shared
         public string SelectedCharacter => _p.SelectedCharacter;
         public string SelectedStage => _p.SelectedStage;
 
-        public string CharacterName(string id) =>
+        /// <summary>As the character selection screen shows it (<see cref="CharacterNames.Display"/>).</summary>
+        public string CharacterName(string id) => CharacterNames.Display(id, DataCharacterName(id));
+
+        /// <summary>As the game's character data has it.</summary>
+        private string DataCharacterName(string id) =>
             id != null && _chars.TryGetValue(id, out var c) && !string.IsNullOrWhiteSpace(c.Name) ? c.Name : CatalogIndex.Prettify(id);
 
         /// <summary>As the stage screen shows it (<see cref="StageNames.Display"/>).</summary>
@@ -654,6 +665,8 @@ namespace EvolutionHelper.Shared
             if (text.Length < 3 || text.Trim('_', '.', '-', ' ', '?').Length == 0)
                 return Generate(u);
             text = text.Replace("<BOSS>", "the boss");
+            // "Survive 15 minutes with Colonel Bahamut." → "with Bahamut", as the character selection screen names him.
+            foreach (var kv in _renamedChars) text = text.Replace(kv.Key, kv.Value);
             return IdToken.Replace(text, new MatchEvaluator(ReplaceId));
         }
 

@@ -32,6 +32,8 @@ namespace EvolutionHelper
             Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.ApplyUnlocksToData), nameof(Options_Postfix));
             Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.UnlockWeapon), nameof(Options_Postfix), new[] { typeof(WeaponType) });
             Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.UnlockWeapon), nameof(Options_Postfix), new[] { typeof(WeaponType), typeof(PlayerOptionsData) });
+            // Banishes, for the companion's Banished tab.
+            Hook(harmony, typeof(Il2CppVampireSurvivors.Framework.LevelUpFactory), nameof(Il2CppVampireSurvivors.Framework.LevelUpFactory.Banish), nameof(Banish_Postfix));
         }
 
         private static void Hook(HarmonyLib.Harmony harmony, Type type, string method, string postfix, Type[] parameters = null)
@@ -84,6 +86,11 @@ namespace EvolutionHelper
         private static void Options_Postfix(PlayerOptions __instance)
         {
             try { Unlocks.OnOptions(__instance); } catch { }
+        }
+
+        private static void Banish_Postfix(WeaponType t)
+        {
+            try { BanishTracker.OnBanish(t); } catch (Exception ex) { CardAnnotator.LogOnce("Recording a banish failed: " + ex.Message); }
         }
     }
 }

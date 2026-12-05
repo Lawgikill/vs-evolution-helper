@@ -11,7 +11,8 @@ namespace EvolutionHelper.Shared
     /// you hold every piece of it; B, it moves an evolution forward, but a piece is still missing; C, a weapon whose
     /// level moves no evolution forward. A new item is only an A when taking it makes an evolution ready for the next
     /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
-    /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). A new passive while passives lie on the
+    /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels), or when it's the second half of a
+    /// union whose other weapon you hold (Phiera Der Tuphello with Eight The Sparrow). A new passive while passives lie on the
     /// stage, or a new weapon while weapons do (those don't need a slot: fill the slots, then pick them up), is rated by
     /// its evolutions instead: A, every other piece in your inventory or on the stage; B, some missing but a slot for
     /// each; else C. D: anything else, other new items included. On a page where nothing is above D (a level-up or the Arma Dio grid), the first of these that any
@@ -19,7 +20,8 @@ namespace EvolutionHelper.Shared
     /// Clover); else a new passive (not another level) whose weapon you hold; else a new passive whose weapon is lying on
     /// the stage; else, with no passive slot free, every new weapon (see <see cref="OnPage"/>).
     /// F: there's a warning against taking it (lying on the stage, a slot something else still needs). Only evolutions
-    /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward.
+    /// whose other pieces can still show up this run count: one whose partner is locked moves nothing forward, and so
+    /// does one whose missing pieces don't fit in the slots left after taking it (see <see cref="Availability.WithRoom"/>).
     /// </summary>
     public enum PickTier { S, A, B, C, D, F }
 
@@ -66,19 +68,25 @@ namespace EvolutionHelper.Shared
             {
                 // Arma Dio is listed as a weapon, but it's a way to a passive: it doesn't count as one.
                 bool weapon = !idx.IsPassive(offered) && offered != PriorityLogic.ArmaDio, evolves = false;
+                // The evolutions it can still go into this run (pieces can show up, and fit in the slots left).
+                var possible = new List<RecipeInfo>();
                 foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
                 {
                     if (hint.Ready) return new PickRating { Tier = PickTier.A, For = hint.View.Name };
                     evolves = true;
+                    possible.Add(hint.View.Recipe);
                 }
+                // The second half of a union whose first half you hold: the union is what that weapon is for.
+                var union = SlotLogic.UnionSecondHalf(idx, offered, held, onStage, availability, limits);
+                if (union != null) return new PickRating { Tier = PickTier.A, For = idx.NameOf(union), Weapon = weapon, Evolves = true };
                 // Items lying on the stage don't need a slot: with some of this kind there, fill the slots now and pick
                 // those up on top. Rated like that (A, B or C), so the page rules don't run on this page.
                 if (offered != PriorityLogic.ArmaDio && KindOnStage(idx, idx.IsPassive(offered), onStage))
                 {
                     var floor = FloorTier(idx, offered, held, onStage, availability, limits);
-                    return new PickRating { Tier = floor.Key, For = floor.Value, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
+                    return new PickRating { Tier = floor.Key, For = floor.Value, Pairs = PairsWithWeapon(idx, offered, held, onStage, possible), Weapon = weapon, Evolves = weapon && evolves };
                 }
-                return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
+                return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage, possible), Weapon = weapon, Evolves = weapon && evolves };
             }
 
             // Another level only moves an evolution forward when it needs this item maxed. Best first: the first one you
@@ -100,8 +108,10 @@ namespace EvolutionHelper.Shared
         /// <summary>
         /// Whether <paramref name="passive"/> is in an evolution you haven't made yet whose weapons you hold (Pummarola
         /// with Garlic, for Soul Eater), or hold or could pick up on the stage. Held wins over the stage. None for a weapon.
+        /// Only evolutions in <paramref name="possible"/> count: those whose pieces can still show up and fit in the slots left.
         /// </summary>
-        private static Pairing PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage)
+        private static Pairing PairsWithWeapon(CatalogIndex idx, string passive, IDictionary<string, HeldItem> held, ICollection<string> onStage,
+                                               List<RecipeInfo> possible)
         {
             if (!idx.IsPassive(passive)) return Pairing.None;
             var completed = EvolutionLogic.CompletedResults(idx, held);
@@ -109,6 +119,7 @@ namespace EvolutionHelper.Shared
             foreach (var recipe in idx.RecipesUsing(passive))
             {
                 if (completed.Contains(recipe.Result) || (held != null && held.ContainsKey(recipe.Result))) continue;
+                if (!possible.Contains(recipe)) continue;
                 bool anyWeapon = false, allHeld = true, allThere = true;
                 foreach (var ingredient in recipe.Ingredients)
                 {

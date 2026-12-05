@@ -63,12 +63,18 @@ namespace VSEvolutionHelper.Core
             var state = State;
             if (!InRun) return EvolutionHelper.Shared.Availability.FromUnlocks(Index, Index.Catalog.Unlocked);
             // Choices on the level-up screen can be taken even if the game holds them out of its store meanwhile.
-            var pool = state.Pool == null ? null : state.Pool.Concat(state.Offered ?? new List<string>());
-            var available = EvolutionHelper.Shared.Availability.ForRun(Index, (state.Held ?? new List<HeldItem>()).Select(h => h.Id), pool, Index.Catalog.Unlocked);
-            // Nothing new of a kind whose slots are all taken can come (except what's lying on the stage).
+            var heldIds = (state.Held ?? new List<HeldItem>()).Select(h => h.Id).ToList();
             var onStage = (state.FloorItems ?? new List<FloorItem>()).Where(f => f?.Id != null).Select(f => f.Id).ToList();
+            // Items only found lying on some stages (Metaglio Left) come from this stage or a pick screen; so do the choices on
+            // screen (the game may hold them out of its store meanwhile).
+            var extra = onStage.Concat(state.Offered ?? new List<string>()).Concat(state.PickOffered ?? new List<string>()).ToList();
+            var available = EvolutionHelper.Shared.Availability.ForRun(Index, heldIds, state.Pool, Index.Catalog.Unlocked)
+                .WithoutFloorOnly(Index, heldIds)
+                .With(Index, extra);
+            // Nothing new of a kind whose slots are all taken can come (except what's lying on the stage).
             var limits = new SlotLimits { Weapons = state.MaxWeapons, Passives = state.MaxPassives };
-            return available.Without(Index, SlotLogic.Shut(Index, EvolutionLogic.HeldMap(state.Held), onStage, limits));
+            var heldMap = EvolutionLogic.HeldMap(state.Held);
+            return available.Without(Index, SlotLogic.Shut(Index, heldMap, onStage, limits)).WithRoom(Index, heldMap, onStage, limits);
         }
 
         private void LoadCachedCatalog()

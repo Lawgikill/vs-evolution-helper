@@ -35,10 +35,31 @@ namespace EvolutionHelper.Shared
         public static readonly Availability Everything = new Availability(null, null);
         public bool Known => _direct != null;
 
-        private Availability(CatalogIndex idx, HashSet<string> direct)
+        /// <summary>The run's free slots, for evolutions whose missing pieces no longer fit (see <see cref="WithRoom"/>);
+        /// null outside a run.</summary>
+        public SlotRoom Room { get; private set; }
+
+        private Availability(CatalogIndex idx, HashSet<string> direct, SlotRoom room = null)
         {
             _idx = idx;
             _direct = direct;
+            Room = room;
+        }
+
+        /// <summary>
+        /// The same, knowing the run's free slots: an evolution counts for an item only if what it still misses fits in
+        /// the slots left once that item has taken its own (see <see cref="EvolutionLogic.HintsFor"/>).
+        /// </summary>
+        public Availability WithRoom(CatalogIndex idx, IDictionary<string, HeldItem> held, ICollection<string> onStage, SlotLimits limits)
+        {
+            if (idx == null || limits == null || !limits.Known) return this;
+            var room = new SlotRoom
+            {
+                FreeWeapons = SlotLogic.Free(idx, held, limits, false),
+                FreePassives = SlotLogic.Free(idx, held, limits, true),
+                OnStage = new HashSet<string>(onStage ?? new string[0]),
+            };
+            return new Availability(idx, _direct, room);
         }
 
         public static Availability ForRun(CatalogIndex idx, IEnumerable<string> held, IEnumerable<string> pool, IEnumerable<string> unlocked)
@@ -72,7 +93,22 @@ namespace EvolutionHelper.Shared
             if (idx == null || ids == null || ids.Count == 0) return this;
             var direct = new HashSet<string>(_direct ?? idx.Catalog.Items.Select(i => i.Id));
             direct.ExceptWith(ids);
-            return new Availability(idx, direct);
+            return new Availability(idx, direct, Room);
+        }
+
+        /// <summary>
+        /// In a run: the same without the items that only come lying on some stages (<see cref="FloorOnly"/>: the
+        /// Metaglios and the rings), unless held. Add back the ones lying on this stage, or on a pick screen, with
+        /// <see cref="With"/>.
+        /// </summary>
+        public Availability WithoutFloorOnly(CatalogIndex idx, IEnumerable<string> held)
+        {
+            if (idx == null) return this;
+            var floorOnly = new HashSet<string>();
+            foreach (var item in idx.Catalog.Items)
+                if (FloorOnly.Is(item)) floorOnly.Add(item.Id);
+            if (held != null) floorOnly.ExceptWith(held);
+            return Without(idx, floorOnly);
         }
 
         /// <summary>The same, plus <paramref name="ids"/>: items you can get another way (lying on the stage, say).</summary>
@@ -81,7 +117,7 @@ namespace EvolutionHelper.Shared
             if (idx == null || ids == null || ids.Count == 0 || _direct == null) return this;
             var direct = new HashSet<string>(_direct);
             direct.UnionWith(ids);
-            return new Availability(idx, direct);
+            return new Availability(idx, direct, Room);
         }
 
         public bool CanGet(string id)
@@ -93,6 +129,27 @@ namespace EvolutionHelper.Shared
             _memo[id] = ok;
             return ok;
         }
+    }
+
+    /// <summary>
+    /// Items you can only get by finding them lying on a stage that has them: never on level-ups (the game's
+    /// isSpecialOnly) and sold by no merchant. The game's flag alone isn't enough: it's also on items that drop or are
+    /// sold (Operation Guns' Weapon Power-Up drops, and its merchant sells it), so this takes the items known to be
+    /// floor-only, and only while the game still flags them.
+    /// </summary>
+    public static class FloorOnly
+    {
+        private static readonly HashSet<string> Known = new HashSet<string> { "LEFT", "RIGHT", "SILVER", "GOLD" };
+
+        public static bool Is(ItemInfo item) => item != null && item.Id != null && item.SpecialOnly && Known.Contains(item.Id);
+    }
+
+    /// <summary>Free weapon and passive slots in a run (-1: not known), and what's lying on the stage (needs no slot).</summary>
+    public sealed class SlotRoom
+    {
+        public int FreeWeapons { get; set; } = -1;
+        public int FreePassives { get; set; } = -1;
+        public HashSet<string> OnStage { get; set; } = new HashSet<string>();
     }
 
     /// <summary>A recipe judged against what you hold.</summary>
@@ -319,6 +376,7 @@ namespace EvolutionHelper.Shared
                 var self = view.Parts.First(p => p.Id == offered);
                 var others = view.Parts.Where(p => p.Id != offered).ToList();
                 if (others.Any(p => !p.Obtainable)) continue; // the other half can't show up this run
+                if (!Fits(idx, offered, alreadyHeld, others, held, availability)) continue; // no slot left for the rest
                 int othersOwned = others.Count(p => p.State != PartState.Missing);
                 bool completes = othersOwned == others.Count;
 
@@ -345,6 +403,39 @@ namespace EvolutionHelper.Shared
                 .ThenBy(h => GroupRank(h.View.Group))
                 .ThenBy(h => h.View.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
+        }
+
+        /// <summary>
+        /// Whether what an evolution still misses (not held, not lying on the stage) fits in the free slots once
+        /// <paramref name="offered"/>, if new, has taken one of its kind (picked up on the stage too: it needs no free
+        /// slot to take, but then fills one). True when the slots aren't known.
+        /// </summary>
+        private static bool Fits(CatalogIndex idx, string offered, bool alreadyHeld, List<Part> others, IDictionary<string, HeldItem> held,
+                                 Availability availability)
+        {
+            var room = availability?.Room;
+            if (room == null) return true;
+            int freeWeapons = room.FreeWeapons, freePassives = room.FreePassives;
+            if (!alreadyHeld)
+            {
+                if (idx.IsPassive(offered)) { if (freePassives > 0) freePassives--; }
+                else if (freeWeapons > 0) freeWeapons--;
+            }
+            var needed = new HashSet<string>();
+            foreach (var part in others)
+            {
+                if (part.State != PartState.Missing || room.OnStage.Contains(part.Id)) continue;
+                if (!idx.IsResult(part.Id)) { needed.Add(part.Id); continue; }
+                // A missing evolution (Bloody Tear in Fuwalafuwaloo): what it takes to make it.
+                var sub = SlotLogic.Needs(idx, part.Id, held, room.OnStage, availability);
+                if (sub == null) return false;
+                foreach (var id in sub) if (id != offered) needed.Add(id);
+            }
+            int weapons = 0, passives = 0;
+            foreach (var id in needed)
+                if (idx.IsPassive(id)) passives++;
+                else weapons++;
+            return (freeWeapons < 0 || weapons <= freeWeapons) && (freePassives < 0 || passives <= freePassives);
         }
 
         private static readonly string[] GroupOrder =
