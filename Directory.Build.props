@@ -1,7 +1,7 @@
 <Project>
   <!-- Shared by the mod and the app. Bump Version for every release (tools/release.ps1 reads it). -->
   <PropertyGroup>
-    <Version>0.9.21</Version>
+    <Version>0.9.22</Version>
     <Product>VS Evolution Helper</Product>
     <Company>VS Evolution Helper</Company>
     <RepoOwner>Lawgikill</RepoOwner>
