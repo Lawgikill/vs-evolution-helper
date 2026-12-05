@@ -91,7 +91,7 @@ namespace EvolutionHelper
                 var priorities = Advice.Priorities(idx, held, player);
                 priority = PriorityLogic.Reason(idx, priorities, id, held);
                 warnings = Advice.For(idx, id, held, player, priorities, availability);
-                rating = PickRating.Rate(idx, id, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0);
+                rating = PickRating.Rate(idx, id, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0, Advice.Limits(player));
                 passiveSlotFree = SlotLogic.Free(idx, held, Advice.Limits(player), true) != 0;
             }
             var card = new Card
@@ -361,7 +361,7 @@ namespace EvolutionHelper
                         var priority = PriorityLogic.Reason(idx, priorities, card.Offered, held);
                         var availability = GameState.AvailabilityNow(idx, held, OfferedIds());
                         var warnings = Advice.For(idx, card.Offered, held, player, priorities, availability);
-                        var rating = PickRating.Rate(idx, card.Offered, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0);
+                        var rating = PickRating.Rate(idx, card.Offered, held, FloorItems.CurrentIds, priorities, availability, warnings.Count > 0, Advice.Limits(player));
                         if (priority != card.Priority || !Advice.Same(warnings, card.Warnings) || !rating.Same(card.Rating))
                         {
                             card.Priority = priority;

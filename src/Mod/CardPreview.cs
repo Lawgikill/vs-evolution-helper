@@ -151,7 +151,7 @@ namespace EvolutionHelper
         }
 
         private static PickRating Rate(CatalogIndex idx, string id, Dictionary<string, HeldItem> held, List<Advice.Warning> warnings) =>
-            PickRating.Rate(idx, id, held, StageIds(idx), PriorityPicks.Ids, GameState.AvailabilityNow(idx, held), warnings.Count > 0);
+            PickRating.Rate(idx, id, held, StageIds(idx), PriorityPicks.Ids, GameState.AvailabilityNow(idx, held), warnings.Count > 0, Advice.Limits(GameState.MainPlayer()));
 
         private static HeldItem Held(CatalogIndex idx, string name, int level)
         {

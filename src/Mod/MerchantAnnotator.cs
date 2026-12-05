@@ -94,7 +94,7 @@ namespace EvolutionHelper
             var priorities = Advice.Priorities(idx, held, player);
             item.Priority = PriorityLogic.Reason(idx, priorities, item.Id, held);
             item.Warnings = Advice.For(idx, item.Id, held, player, priorities, availability);
-            item.Rating = PickRating.Rate(idx, item.Id, held, FloorItems.CurrentIds, priorities, availability, item.Warnings.Count > 0);
+            item.Rating = PickRating.Rate(idx, item.Id, held, FloorItems.CurrentIds, priorities, availability, item.Warnings.Count > 0, Advice.Limits(player));
             item.PassiveSlotFree = SlotLogic.Free(idx, held, Advice.Limits(player), true) != 0;
         }
 

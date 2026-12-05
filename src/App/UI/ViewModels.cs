@@ -380,7 +380,7 @@ namespace VSEvolutionHelper.UI
 
             // How good a pick it is, as loud as the game's card: pulsing gold for a priority pick, pulsing greens from
             // vivid to faint for good to decent picks, pulsing red for a warning; the rest as is.
-            vm.Rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0);
+            vm.Rating = PickRating.Rate(idx, offered, held, StageItems.Ids, priorities, availability, warnings.Count > 0, RunSlots.Limits);
             ApplyTier(vm, vm.Rating.Tier);
             return vm;
         }

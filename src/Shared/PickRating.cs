@@ -11,9 +11,10 @@ namespace EvolutionHelper.Shared
     /// you hold every piece of it; B, it moves an evolution forward, but a piece is still missing; C, a weapon whose
     /// level moves no evolution forward. A new item is only an A when taking it makes an evolution ready for the next
     /// chest: every other piece in your inventory and done, and the item itself needing no more levels (Hollow Heart
-    /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). C also: a new passive while passives
-    /// lie on the stage, a new weapon while weapons do (those don't need a slot: fill the slots, then pick them up).
-    /// D: anything else, other new items included. On a page where nothing is above D (a level-up or the Arma Dio grid), the first of these that any
+    /// once Whip is at level 8; not a new Fire Wand, which still needs 8 levels). A new passive while passives lie on the
+    /// stage, or a new weapon while weapons do (those don't need a slot: fill the slots, then pick them up), is rated by
+    /// its evolutions instead: A, every other piece in your inventory or on the stage; B, some missing but a slot for
+    /// each; else C. D: anything else, other new items included. On a page where nothing is above D (a level-up or the Arma Dio grid), the first of these that any
     /// choice on the page meets turns those choices into a C: a new weapon that can still evolve this run (Cross, with
     /// Clover); else a new passive (not another level) whose weapon you hold; else a new passive whose weapon is lying on
     /// the stage; else, with no passive slot free, every new weapon (see <see cref="OnPage"/>).
@@ -52,7 +53,7 @@ namespace EvolutionHelper.Shared
         /// that can still be made.
         /// </summary>
         public static PickRating Rate(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held, ICollection<string> onStage,
-                                      ICollection<string> priorities, Availability availability, bool warned)
+                                      ICollection<string> priorities, Availability availability, bool warned, SlotLimits limits = null)
         {
             if (warned) return new PickRating { Tier = PickTier.F };
             if (idx == null || offered == null) return new PickRating { Tier = PickTier.D };
@@ -71,9 +72,12 @@ namespace EvolutionHelper.Shared
                     evolves = true;
                 }
                 // Items lying on the stage don't need a slot: with some of this kind there, fill the slots now and pick
-                // those up on top. A C like any other, so the page rules don't run on this page.
+                // those up on top. Rated like that (A, B or C), so the page rules don't run on this page.
                 if (offered != PriorityLogic.ArmaDio && KindOnStage(idx, idx.IsPassive(offered), onStage))
-                    return new PickRating { Tier = PickTier.C, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
+                {
+                    var floor = FloorTier(idx, offered, held, onStage, availability, limits);
+                    return new PickRating { Tier = floor.Key, For = floor.Value, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
+                }
                 return new PickRating { Tier = PickTier.D, Pairs = PairsWithWeapon(idx, offered, held, onStage), Weapon = weapon, Evolves = weapon && evolves };
             }
 
@@ -119,6 +123,38 @@ namespace EvolutionHelper.Shared
                 best = Pairing.OnStage;
             }
             return best;
+        }
+
+        /// <summary>
+        /// A new item while its kind lies on the stage, by the evolutions it's in (that aren't made yet and whose pieces
+        /// can still show up): A, every other piece is in your inventory or on the stage; B, some are still missing but
+        /// there's a slot for each after taking this one (or the limits aren't known); C, no evolution can come of it.
+        /// With the evolution's name for A and B.
+        /// </summary>
+        private static KeyValuePair<PickTier, string> FloorTier(CatalogIndex idx, string offered, IDictionary<string, HeldItem> held,
+                                                                ICollection<string> onStage, Availability availability, SlotLimits limits)
+        {
+            bool passive = idx.IsPassive(offered);
+            int freeWeapons = SlotLogic.Free(idx, held, limits, false), freePassives = SlotLogic.Free(idx, held, limits, true);
+            // Taking it uses a slot of its kind.
+            if (passive) { if (freePassives > 0) freePassives--; }
+            else if (freeWeapons > 0) freeWeapons--;
+            string possible = null;
+            foreach (var hint in EvolutionLogic.HintsFor(idx, offered, held, availability))
+            {
+                int missingWeapons = 0, missingPassives = 0;
+                foreach (var part in hint.Others)
+                {
+                    if (Have(part, onStage)) continue;
+                    if (idx.IsPassive(part.Id)) missingPassives++;
+                    else missingWeapons++;
+                }
+                if (missingWeapons == 0 && missingPassives == 0) return new KeyValuePair<PickTier, string>(PickTier.A, hint.View.Name);
+                // -1: limits not known, so there's room as far as we know.
+                bool room = (freeWeapons < 0 || missingWeapons <= freeWeapons) && (freePassives < 0 || missingPassives <= freePassives);
+                if (room && possible == null) possible = hint.View.Name;
+            }
+            return possible != null ? new KeyValuePair<PickTier, string>(PickTier.B, possible) : new KeyValuePair<PickTier, string>(PickTier.C, null);
         }
 
         /// <summary>A passive (or, for <paramref name="passive"/> false, a weapon) is lying on the stage.</summary>
