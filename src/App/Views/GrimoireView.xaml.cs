@@ -109,7 +109,7 @@ namespace VSEvolutionHelper.Views
                 ? views.OrderBy(v => v.Locked).ThenBy(v => v.Completed).ThenByDescending(v => v.Ready).ThenByDescending(v => v.Owned > 0).ThenBy(v => v.Missing).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase)
                 : views.OrderBy(v => v.Locked).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase);
 
-            var rows = ordered.Select(v => Vm.Recipe(v, live, showMeta: true, clickable: true)).ToList();
+            var rows = ordered.Select(v => Vm.Recipe(idx, v, live, showMeta: true, clickable: true)).ToList();
             List.ItemsSource = rows;
             Count.Text = (rows.Count == 1 ? "1 recipe" : $"{rows.Count} recipes") +
                          (!showLocked && locked > 0 ? $" · {locked} locked hidden" : "");
@@ -176,7 +176,7 @@ namespace VSEvolutionHelper.Views
                 Text = item.Name, ItemId = item.Id, Icon = row.Icon, Width = Vm.ChipWidth, Weight = FontWeights.SemiBold,
                 Cursor = Cursors.Hand,
                 Brush = live && have ? Palette.Green : Palette.Text,
-                ToolTip = string.IsNullOrWhiteSpace(item.Description) ? item.Name : item.Name + ": " + item.Description.Trim(),
+                ToolTip = Vm.ItemTip(idx, item.Id),
             });
 
             var recipes = idx.RecipesUsing(item.Id);
@@ -191,17 +191,19 @@ namespace VSEvolutionHelper.Views
                 foreach (var r in recipes.OrderBy(r => !r.Ingredients.All(unlocked.CanGet)))
                 {
                     evaluated.TryGetValue(r, out var v);
-                    var others = r.Ingredients.Where(i => i != item.Id).Select(idx.NameOf).ToList();
+                    string Named(string i) => idx.NameOf(i) + (r.NeedMax.Contains(i) ? " (max)" : "");
+                    var others = r.Ingredients.Where(i => i != item.Id).Select(Named).ToList();
                     var name = idx.NameOf(r.Result);
                     bool canMake = r.Ingredients.All(unlocked.CanGet);
                     row.Chips.Add(new ChipVM
                     {
                         Text = name, ItemId = r.Result, Icon = IconStore.For(r.Result), Width = Vm.ChipWidth, Cursor = Cursors.Hand,
                         Brush = live && v != null && v.Ready ? Palette.Gold : canMake ? Palette.Text : Palette.Muted,
-                        ToolTip = $"{item.Name}{(r.NeedMax.Contains(item.Id) ? " (max)" : "")}" +
-                                  string.Concat(others.Select(o => " + " + o)) + " = " + name +
-                                  (canMake ? "" : "\nNeeds something you haven't unlocked") +
-                                  (live && v != null && v.Completed ? "\nYou have it this run" : ""),
+                        // What it does, then the whole recipe: this row only shows the item and what it goes into.
+                        ToolTip = Vm.ItemTip(idx, r.Result,
+                                             Named(item.Id) + string.Concat(others.Select(o => " + " + o)) + " = " + name,
+                                             canMake ? null : "Needs something you haven't unlocked",
+                                             live && v != null && v.Completed ? "You have it this run" : null),
                     });
                 }
             }

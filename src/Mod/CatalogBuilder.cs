@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using EvolutionHelper.Shared;
+using Il2CppI2.Loc;
 using Il2CppVampireSurvivors.Data;
 using Il2CppVampireSurvivors.Data.Weapons;
 using Il2CppVampireSurvivors.Framework;
@@ -111,6 +112,7 @@ namespace EvolutionHelper
                 if (level1.Count == 0) return; // data not loaded yet; a later hook will retry
 
                 var catalog = new Catalog { GameVersion = GameVersion() };
+                _translatedNames = _translatedDescriptions = 0;
                 foreach (var (type, d) in level1)
                 {
                     var id = type.ToString();
@@ -142,7 +144,8 @@ namespace EvolutionHelper
                 catalog.IconsVersion = IconExporter.Export(catalog);
                 Index = new CatalogIndex(catalog);
                 Version++;
-                MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items, {catalog.Recipes.Count} recipes, " +
+                MelonLogger.Msg($"Catalog built: {catalog.Items.Count} items ({_translatedNames} names and {_translatedDescriptions} descriptions " +
+                                $"in the game's language), {catalog.Recipes.Count} recipes, " +
                                 (catalog.Unlocked == null ? "unlocks not read yet." : $"{catalog.Unlocked.Count} unlocked."));
                 if (!_dumped) { _dumped = true; Dump(Index); }
             }
@@ -215,12 +218,14 @@ namespace EvolutionHelper
         private static readonly string[] DlcPrefixes = { "FB_", "TP_", "MS_", "C1_", "EME_", "LEM_", "EX_" };
 
         /// <summary>
-        /// The name the player sees. Tries the game's translation first (it only answers with a placeholder such as
-        /// "lang/weaponLang/{WHIP}name" in some contexts), then the data's English name, then a tidied-up id.
+        /// The name the player sees: the game's translation (<see cref="Translate"/>), then the data's English name, then a
+        /// tidied-up id.
         /// </summary>
         private static string DisplayName(WeaponData d, WeaponType type, string id)
         {
-            var name = (Translate(d, () => d.GetLocalizedNameTerm(type)) ?? d.name ?? string.Empty).Trim();
+            var translated = Translate(d, () => d.GetLocalizedNameTerm(type));
+            if (translated != null) _translatedNames++;
+            var name = (translated ?? d.name ?? string.Empty).Trim();
             if (name.Length == 0 || IsPlaceholder(name) || (LooksLikeId.IsMatch(name) && (name.Contains('_') || name == id)))
             {
                 var bare = id;
@@ -231,20 +236,38 @@ namespace EvolutionHelper
             return name;
         }
 
+        private static int _translatedNames, _translatedDescriptions;
+
         private static string Description(WeaponData d, WeaponType type)
         {
-            var text = Translate(d, () => d.GetLocalizedDescriptionTerm(type)) ?? d.description;
-            return string.IsNullOrWhiteSpace(text) || IsPlaceholder(text) ? null : text.Trim();
+            var translated = Translate(d, () => d.GetLocalizedDescriptionTerm(type));
+            if (translated != null) _translatedDescriptions++;
+            var text = translated ?? d.description;
+            // The data has "-" or "." where the real text is only in the translations.
+            return string.IsNullOrWhiteSpace(text) || IsPlaceholder(text) || !text.Any(char.IsLetter) ? null : text.Trim();
         }
 
+        /// <summary>
+        /// The game's text for a term such as "weaponLang/{WHIP}name", in the game's language. The term is complete, so it
+        /// goes straight to the localization system: WeaponData.GetTranslation is for the game's other texts and answers
+        /// these with a placeholder ("lang/weaponLang/{WHIP}name"), which left the data's English (or a "-") in the catalog.
+        /// </summary>
         private static string Translate(WeaponData d, Func<string> term)
+        {
+            string t;
+            try { t = term(); }
+            catch { return null; }
+            if (string.IsNullOrEmpty(t)) return null;
+            return Usable(() => LocalizationManager.GetTranslation(t, true, 0, true, false, null, null, true), t) ??
+                   Usable(() => d.GetTranslation(t), t);
+        }
+
+        private static string Usable(Func<string> lookup, string term)
         {
             try
             {
-                var t = term();
-                if (string.IsNullOrEmpty(t)) return null;
-                var s = d.GetTranslation(t);
-                return string.IsNullOrWhiteSpace(s) || s == t || IsPlaceholder(s) ? null : s;
+                var s = lookup();
+                return string.IsNullOrWhiteSpace(s) || s == term || IsPlaceholder(s) ? null : s;
             }
             catch { return null; }
         }

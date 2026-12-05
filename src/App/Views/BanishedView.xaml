@@ -16,6 +16,49 @@
                 <ItemsControl x:Name="LastRun" ItemTemplate="{StaticResource RecipeRowTemplate}" />
             </StackPanel>
 
+            <!-- How often each item was banished, over the last N runs (the drop-down) -->
+            <StackPanel x:Name="StatsPanel">
+                <DockPanel Margin="0,16,0,6">
+                    <ComboBox x:Name="StatsRuns" DockPanel.Dock="Right" Width="150" VerticalAlignment="Center" SelectionChanged="StatsRuns_SelectionChanged" />
+                    <TextBlock Text="MOST BANISHED" Style="{StaticResource SectionHeader}" Margin="0" VerticalAlignment="Center" />
+                </DockPanel>
+                <TextBlock x:Name="StatsSummary" Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,6" />
+                <Border x:Name="StatsTable" Style="{StaticResource Card}" HorizontalAlignment="Left" Width="440">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,2">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="160" />
+                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="56" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="ITEM" Style="{StaticResource SectionHeader}" Margin="0" />
+                            <TextBlock Grid.Column="1" Text="TIMES" Style="{StaticResource SectionHeader}" Margin="0" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="2" Text="SHARE" Style="{StaticResource SectionHeader}" Margin="0" HorizontalAlignment="Right" />
+                            <TextBlock Grid.Column="3" Text="LAST" Style="{StaticResource SectionHeader}" Margin="18,0,0,0" />
+                        </Grid>
+                        <ItemsControl x:Name="Stats">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="160" />
+                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="56" />
+                                            <ColumnDefinition />
+                                        </Grid.ColumnDefinitions>
+                                        <ContentControl Content="{Binding Item}" ContentTemplate="{StaticResource ChipTemplate}" Focusable="False" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Times}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding Share}" Foreground="{StaticResource Muted}" HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding Last}" Foreground="{StaticResource Muted}" Margin="18,0,0,0" VerticalAlignment="Center" />
+                                    </Grid>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+
             <StackPanel x:Name="EarlierPanel">
                 <TextBlock Text="EARLIER RUNS WITH BANISHES" Style="{StaticResource SectionHeader}" />
                 <ItemsControl x:Name="Earlier" ItemTemplate="{StaticResource RecipeRowTemplate}" />

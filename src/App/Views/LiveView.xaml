@@ -81,7 +81,7 @@
                             <ItemsControl x:Name="PriorityMatches">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button Style="{StaticResource RowButton}" Tag="{Binding Id}">
+                                        <Button Style="{StaticResource RowButton}" Tag="{Binding Id}" ToolTip="{Binding ToolTip}">
                                             <DockPanel>
                                                 <TextBlock DockPanel.Dock="Right" Text="{Binding Kind}" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center" />
                                                 <StackPanel Orientation="Horizontal">

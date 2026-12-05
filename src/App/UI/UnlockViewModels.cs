@@ -12,6 +12,8 @@ namespace VSEvolutionHelper.UI
         public UnlockEntry Entry { get; set; }
         public ImageSource Icon { get; set; }
         public string Title { get; set; }
+        /// <summary>What the weapon or passive it gives does (<see cref="Vm.ItemTip"/>), for its icon and name; null for the rest.</summary>
+        public string ItemTip { get; set; }
         public string Kind { get; set; }
         public Brush KindBrush { get; set; } = Palette.Muted;
         public Visibility KindVisibility => string.IsNullOrEmpty(Kind) ? Visibility.Collapsed : Visibility.Visible;
@@ -34,7 +36,9 @@ namespace VSEvolutionHelper.UI
 
         private static readonly Brush Arcana = Make(0xC3, 0x9B, 0xFF);
 
-        public static UnlockRowVM From(UnlockEntry e)
+        public static UnlockRowVM From(UnlockEntry e) => From(e, null);
+
+        public static UnlockRowVM From(UnlockEntry e, CatalogIndex idx)
         {
             var main = e.Rewards.FirstOrDefault();
             var vm = new UnlockRowVM
@@ -44,6 +48,8 @@ namespace VSEvolutionHelper.UI
                 Text = main != null ? e.Text : null,
                 Kind = main == null ? null : (main.Kind ?? "").ToUpperInvariant() + (e.Info.Secret ? " · SECRET" : ""),
                 Icon = main?.Item != null ? IconStore.For(main.Item) : null,
+                // Only with a description: the name alone is the title already.
+                ItemTip = main?.Item != null && !string.IsNullOrWhiteSpace(idx?.Item(main.Item)?.Description) ? Vm.ItemTip(idx, main.Item) : null,
                 Group = GroupOf(main?.Kind),
                 Progress = e.Progress,
             };

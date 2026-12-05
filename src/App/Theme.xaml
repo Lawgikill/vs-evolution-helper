@@ -481,6 +481,14 @@
         <Setter Property="Background" Value="{StaticResource Panel2}" />
         <Setter Property="Foreground" Value="{StaticResource Text}" />
         <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+        <!-- Item descriptions run long: wrap them -->
+        <Setter Property="ContentTemplate">
+            <Setter.Value>
+                <DataTemplate>
+                    <TextBlock Text="{Binding}" TextWrapping="Wrap" MaxWidth="460" />
+                </DataTemplate>
+            </Setter.Value>
+        </Setter>
     </Style>
 
     <!-- Item icons: pixel art, so no smoothing; hidden when an item has no icon -->
@@ -560,14 +568,14 @@
         <Border Style="{StaticResource Card}" BorderBrush="{Binding BorderBrush}" BorderThickness="1" Opacity="{Binding Opacity}">
             <DockPanel>
                 <Image DockPanel.Dock="Left" Source="{Binding Icon}" Width="28" Height="28" Margin="0,1,10,0" VerticalAlignment="Top"
-                       Style="{StaticResource IconImage}" />
+                       Style="{StaticResource IconImage}" ToolTip="{Binding ItemTip}" />
                 <StackPanel>
                     <DockPanel>
                         <Border DockPanel.Dock="Right" Background="{Binding KindBrush}" CornerRadius="3" Padding="6,0" Margin="8,0,0,0"
                                 VerticalAlignment="Top" Visibility="{Binding KindVisibility}">
                             <TextBlock Text="{Binding Kind}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="10" />
                         </Border>
-                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" TextWrapping="Wrap" ToolTip="{Binding ItemTip}" />
                     </DockPanel>
                     <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,2,0,0" Visibility="{Binding TextVisibility}" />
                     <TextBlock Text="{Binding Also}" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,2,0,0"
@@ -614,7 +622,7 @@
                         <TextBlock Text="{Binding WarnBadge}" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="11" />
                     </Border>
                     <!-- A choice with a warning is greyed out, all but the warning -->
-                    <StackPanel Orientation="Horizontal" Opacity="{Binding ContentOpacity}">
+                    <StackPanel Orientation="Horizontal" Opacity="{Binding ContentOpacity}" ToolTip="{Binding ItemTip}">
                         <Image Source="{Binding Icon}" Width="24" Height="24" Margin="0,0,8,0" Style="{StaticResource IconImage}" />
                         <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center" />
                     </StackPanel>

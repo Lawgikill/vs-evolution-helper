@@ -92,7 +92,7 @@ namespace VSEvolutionHelper.Views
             RenderFloor(idx, state, held, availability);
 
             var reach = EvolutionLogic.InReach(idx, held, availability, StageItems.Ids);
-            InReach.ItemsSource = reach.Select(v => Vm.Recipe(v, live: true, showMeta: false)).ToList();
+            InReach.ItemsSource = reach.Select(v => Vm.Recipe(idx, v, live: true, showMeta: false)).ToList();
             NoneInReach.Visibility = reach.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
             var heldItems = state.Held ?? new System.Collections.Generic.List<HeldItem>();
@@ -264,12 +264,12 @@ namespace VSEvolutionHelper.Views
                     if (RunSlots.OutOfReach.TryGetValue(p.Id, out var why))
                     {
                         // Can't be made anymore this run: faded and struck through, and its ingredients no longer light up.
-                        p.ToolTip = $"{p.Name}: out of reach this run ({why})";
+                        p.ToolTip = Vm.ItemTip(idx, p.Id, "Out of reach this run: " + why);
                         p.Opacity = 0.45;
                         p.Decorations = TextDecorations.Strikethrough;
                     }
                     else
-                        p.ToolTip = p.Name + ": " + (idx != null && idx.IsResult(p.Id) ? "its ingredients light up until you've made it" : "lights up every time it's offered");
+                        p.ToolTip = Vm.ItemTip(idx, p.Id); // how it lights up: the text above the list
                     return p;
                 })
                 .ToList();
@@ -300,6 +300,7 @@ namespace VSEvolutionHelper.Views
                     Id = i.Id,
                     Name = i.Name,
                     Icon = IconStore.For(i.Id),
+                    ToolTip = Vm.ItemTip(idx, i.Id),
                     Kind = i.Evolved ? (idx.IsResult(i.Id) ? idx.KindOf(idx.RecipesProducing(i.Id)[0]) : "Evolution") : i.Passive ? "Passive" : "Weapon",
                 })
                 .ToList();

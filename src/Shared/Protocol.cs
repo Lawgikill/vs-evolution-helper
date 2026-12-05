@@ -210,7 +210,7 @@ namespace EvolutionHelper.Shared
     public sealed class BanishLog
     {
         public const string FileName = "banished.json";
-        public const int MaxRuns = 20;
+        public const int MaxRuns = 50;
         public int Schema { get; set; } = 1;
         public List<BanishedRun> Runs { get; set; } = new List<BanishedRun>();
     }

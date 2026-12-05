@@ -200,7 +200,7 @@ namespace VSEvolutionHelper.Views
             var query = Query;
             var words = query.Split((char[])null, StringSplitOptions.RemoveEmptyEntries);
             bool searching = words.Length > 0;
-            var everything = plan.Entries.Select(UnlockRowVM.From).ToList();
+            var everything = plan.Entries.Select(e => UnlockRowVM.From(e, _app.Session.Index)).ToList();
             var rows = everything
                 .Where(r => showSecret || !r.Entry.Info.Secret)
                 .Where(r => _group == All || r.Group == _group)

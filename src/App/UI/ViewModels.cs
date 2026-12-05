@@ -150,6 +150,8 @@ namespace VSEvolutionHelper.UI
     {
         public ImageSource Icon { get; set; }
         public string Title { get; set; }
+        /// <summary>What the item does (<see cref="Vm.ItemTip"/>): the hover text of the card's icon and name.</summary>
+        public string ItemTip { get; set; }
         public string Subtitle { get; set; }
         public Brush BorderBrush { get; set; } = Palette.Line;
         public Thickness BorderThickness { get; set; } = new Thickness(1);
@@ -178,8 +180,24 @@ namespace VSEvolutionHelper.UI
 
     internal static class Vm
     {
+        /// <summary>
+        /// The hover text of every item: what it does, as the game describes it ("Sonic Whip: Chance to instant kill based
+        /// on curse."; just the name when the game has no description), then any <paramref name="more"/> lines that say
+        /// something the screen doesn't show.
+        /// </summary>
+        public static string ItemTip(CatalogIndex idx, string id, params string[] more)
+        {
+            var name = idx != null ? idx.NameOf(id) : CatalogIndex.Prettify(id);
+            var description = idx?.Item(id)?.Description;
+            var text = string.IsNullOrWhiteSpace(description) ? name : name + ": " + description.Trim();
+            if (more != null)
+                foreach (var line in more)
+                    if (!string.IsNullOrWhiteSpace(line)) text += "\n" + line;
+            return text;
+        }
+
         /// <summary>An ingredient. With <paramref name="live"/> it is coloured by what you hold.</summary>
-        public static ChipVM Part(Part p, bool live, bool clickable = false)
+        public static ChipVM Part(CatalogIndex idx, Part p, bool live, bool clickable = false)
         {
             var chip = new ChipVM { ItemId = p.Id, Cursor = clickable ? Cursors.Hand : null, Icon = IconStore.For(p.Id) };
             string max = p.NeedsMax ? " · max" : "";
@@ -189,22 +207,23 @@ namespace VSEvolutionHelper.UI
             {
                 chip.Text = p.Name + max;
                 chip.Brush = Palette.Blue;
-                chip.ToolTip = $"Lying on this stage ({Where(onStage)}): pick it up there" + (p.NeedsMax ? ", then max it" : "");
+                chip.ToolTip = ItemTip(idx, p.Id, $"Lying on this stage ({Where(onStage)}): pick it up there" + (p.NeedsMax ? ", then max it" : ""));
                 return chip;
             }
             if (!p.Obtainable && p.State == PartState.Missing)
             {
                 chip.Text = p.Name + max;
                 chip.Brush = Palette.Muted;
-                chip.ToolTip = live && RunSlots.Shut.Contains(p.Id)
+                chip.ToolTip = ItemTip(idx, p.Id, live && RunSlots.Shut.Contains(p.Id)
                     ? "Can't get this anymore: no slot left for it (unless one lies on the stage)"
-                    : "Can't get this: not unlocked yet, sealed, banished, or not offered in this run";
+                    : "Can't get this: not unlocked yet, sealed, banished, or not offered in this run");
                 return chip;
             }
+            // Have it, needs levels, missing: the colour, the level and "· max" say so.
+            chip.ToolTip = ItemTip(idx, p.Id);
             if (!live)
             {
                 chip.Text = p.Name + max;
-                chip.ToolTip = p.NeedsMax ? "Needs to be at max level" : null;
                 return chip;
             }
             switch (p.State)
@@ -212,17 +231,14 @@ namespace VSEvolutionHelper.UI
                 case PartState.Done:
                     chip.Text = p.Name;
                     chip.Brush = Palette.Green;
-                    chip.ToolTip = "You have this";
                     break;
                 case PartState.NeedsLevels:
                     chip.Text = p.Level > 0 && p.MaxLevel > 0 ? $"{p.Name} {p.Level}/{p.MaxLevel}" : p.Name + max;
                     chip.Brush = Palette.Yellow;
-                    chip.ToolTip = "You have this; it needs to reach max level";
                     break;
                 default:
                     chip.Text = p.Name + max;
                     chip.Brush = Palette.Red;
-                    chip.ToolTip = p.NeedsMax ? "Missing (and needs max level)" : "Missing";
                     break;
             }
             return chip;
@@ -234,7 +250,7 @@ namespace VSEvolutionHelper.UI
         public const double OptionCardWidth = 610;
 
         /// <summary>A recipe as a formula: ingredients + ... = result, all as same-width chips.</summary>
-        public static RecipeRowVM Recipe(RecipeView v, bool live, bool showMeta, bool clickable = false)
+        public static RecipeRowVM Recipe(CatalogIndex idx, RecipeView v, bool live, bool showMeta, bool clickable = false)
         {
             var row = new RecipeRowVM
             {
@@ -246,9 +262,8 @@ namespace VSEvolutionHelper.UI
             for (int i = 0; i < v.Parts.Count; i++)
             {
                 if (i > 0) row.Chips.Add(ChipVM.Plain("+"));
-                var chip = Part(v.Parts[i], live, clickable);
+                var chip = Part(idx, v.Parts[i], live, clickable);
                 chip.Width = ChipWidth;
-                if (chip.ToolTip == null) chip.ToolTip = chip.Text;
                 row.Chips.Add(chip);
             }
             row.Chips.Add(ChipVM.Plain("="));
@@ -256,7 +271,7 @@ namespace VSEvolutionHelper.UI
             {
                 Text = v.Name, ItemId = v.Recipe.Result, Icon = row.Icon, Width = ChipWidth, Weight = FontWeights.SemiBold,
                 Brush = live && v.Ready ? Palette.Gold : Palette.Text, Cursor = clickable ? Cursors.Hand : null,
-                ToolTip = v.Name + " (" + v.Kind.ToLowerInvariant() + ")",
+                ToolTip = ItemTip(idx, v.Recipe.Result),
             });
 
             if (live && v.Completed)
@@ -297,7 +312,7 @@ namespace VSEvolutionHelper.UI
         public static OptionVM Option(CatalogIndex idx, string offered, Dictionary<string, HeldItem> held, Availability availability = null,
                                       FloorItem onStage = null, bool takesSlot = false)
         {
-            var vm = new OptionVM { Title = idx.NameOf(offered), Icon = IconStore.For(offered) };
+            var vm = new OptionVM { Title = idx.NameOf(offered), Icon = IconStore.For(offered), ItemTip = ItemTip(idx, offered) };
             bool alreadyHeld = held.TryGetValue(offered, out var h);
             vm.Subtitle = alreadyHeld ? $"Lv {h.Level} → {h.Level + 1}" : "New";
 
@@ -313,14 +328,14 @@ namespace VSEvolutionHelper.UI
 
                 var self = hint.Offered.State == PartState.Missing
                     ? new ChipVM { Text = hint.Offered.Name, ItemId = hint.Offered.Id, Icon = IconStore.For(hint.Offered.Id) }
-                    : Part(hint.Offered, live: true);
+                    : Part(idx, hint.Offered, live: true);
                 self.Width = ChipWidth;
-                self.ToolTip = hint.Offered.Name + ": this choice";
+                self.ToolTip = ItemTip(idx, hint.Offered.Id);
                 row.Chips.Add(self);
                 foreach (var p in hint.Others)
                 {
                     row.Chips.Add(ChipVM.Plain("+"));
-                    var chip = Part(p, live: true);
+                    var chip = Part(idx, p, live: true);
                     chip.Width = ChipWidth;
                     row.Chips.Add(chip);
                 }
@@ -330,9 +345,7 @@ namespace VSEvolutionHelper.UI
                 {
                     Text = hint.View.Name, ItemId = hint.View.Recipe.Result, Icon = IconStore.For(hint.View.Recipe.Result),
                     Width = ChipWidth, Weight = FontWeights.SemiBold, Brush = completes ? Palette.Gold : Palette.Text,
-                    ToolTip = hint.Ready ? "Evolves at the next chest"
-                        : completes ? "You'll have every ingredient; max " + string.Join(", ", hint.StillLeveling.Select(x => x.Name)) + " to evolve"
-                        : hint.View.Name,
+                    ToolTip = ItemTip(idx, hint.View.Recipe.Result), // "Ready" and "Max" in front of the row say the rest
                 });
                 vm.Hints.Add(row);
             }
@@ -434,7 +447,8 @@ namespace VSEvolutionHelper.UI
                 Text = text,
                 Width = ChipWidth, // same boxes as the formulas below
                 Brush = max ? Palette.Gold : Palette.Text,
-                ToolTip = max ? text + " (max level)" : text, // the full name if it's cut short
+                // The level too: a long name can cut it off the chip.
+                ToolTip = ItemTip(idx, h.Id, max ? "Max level" : h.MaxLevel > 0 ? $"Level {h.Level}/{h.MaxLevel}" : null),
             };
         }
     }
