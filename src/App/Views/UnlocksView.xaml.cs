@@ -19,8 +19,7 @@ namespace VSEvolutionHelper.Views
         private const string All = "*";
         private AppController _app;
         private UnlockPlanner _planner;
-        private string _character, _stage;   // null = any of yours
-        private bool _picked;                // the user chose; stop following the game's last selection
+        private string _character, _stage;   // null = any of yours (the start: the best of everything)
         private bool _filling;
         private string _group = All;
         public UnlocksView()
@@ -87,12 +86,6 @@ namespace VSEvolutionHelper.Views
             _filling = true;
             try
             {
-                if (!_picked)
-                {
-                    // Start where the game's character and stage screens last were.
-                    _character = _planner.Characters.Contains(_planner.SelectedCharacter) ? _planner.SelectedCharacter : _planner.Characters.FirstOrDefault();
-                    _stage = _planner.Stages.Contains(_planner.SelectedStage) ? _planner.SelectedStage : _planner.Stages.FirstOrDefault();
-                }
                 if (_character != null && !_planner.Characters.Contains(_character)) _character = null;
                 if (_stage != null && !_planner.Stages.Contains(_stage)) _stage = null;
 
@@ -116,8 +109,31 @@ namespace VSEvolutionHelper.Views
             if (_filling || _planner == null) return;
             _character = (CharacterBox.SelectedItem as ComboBoxItem)?.Tag as string;
             _stage = (StageBox.SelectedItem as ComboBoxItem)?.Tag as string;
-            _picked = true;
             Render();
+        }
+
+        /// <summary>The character and stage the game's selection screens last had (null: not one of yours).</summary>
+        private (string Character, string Stage) LastRun() =>
+            (_planner.Characters.Contains(_planner.SelectedCharacter) ? _planner.SelectedCharacter : null,
+             _planner.Stages.Contains(_planner.SelectedStage) ? _planner.SelectedStage : null);
+
+        private void LastRun_Click(object sender, RoutedEventArgs e)
+        {
+            if (_planner == null) return;
+            (_character, _stage) = LastRun();
+            FillPickers();
+            Render();
+        }
+
+        private void UpdateLastRunButton()
+        {
+            var (c, s) = LastRun();
+            LastRunButton.Visibility = c == null && s == null ? Visibility.Collapsed : Visibility.Visible;
+            LastRunButton.IsEnabled = c != _character || s != _stage;
+            var what = string.Join(" · ", new[] { c != null ? _planner.CharacterName(c) : null, s != null ? _planner.StageName(s) : null }.Where(x => x != null));
+            LastRunButton.ToolTip = LastRunButton.IsEnabled
+                ? $"Pick {what}: the character and stage you last chose in the game"
+                : $"Showing {what}, your last run's character and stage";
         }
 
         private void Combo_Click(object sender, RoutedEventArgs e)
@@ -125,7 +141,6 @@ namespace VSEvolutionHelper.Views
             if (!((e.OriginalSource as FrameworkElement)?.DataContext is ComboVM combo)) return;
             _character = combo.Character;
             _stage = combo.Stage;
-            _picked = true;
             FillPickers();
             Render();
             Scroll.ScrollToTop();
@@ -178,6 +193,7 @@ namespace VSEvolutionHelper.Views
             if (_planner == null || !_planner.HasProgress) return;
             Empty.Visibility = Visibility.Collapsed;
             Sections.Visibility = Visibility.Visible;
+            UpdateLastRunButton();
 
             var plan = _planner.Plan(_character, _stage);
             bool showSecret = ShowSecret.IsChecked == true;
