@@ -84,6 +84,9 @@ namespace VSEvolutionHelper.Core
         public bool AutoUpdate { get; set; } = true;
         /// <summary>Items and evolutions to always pick (read by the mod too, to highlight them on level-up cards).</summary>
         public List<string> Priorities { get; set; } = new List<string>();
+        /// <summary>Priority picks for particular stages, by the game's stage id ("BONEZONE"): on such a stage they replace
+        /// <see cref="Priorities"/> (read by the mod too).</summary>
+        public Dictionary<string, List<string>> StageProfiles { get; set; } = new Dictionary<string, List<string>>();
         public bool AlwaysOnTop { get; set; }
         /// <summary>The Banished tab's MOST BANISHED table: over how many of your last runs.</summary>
         public int BanishStatsRuns { get; set; } = 10;

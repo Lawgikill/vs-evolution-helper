@@ -174,6 +174,8 @@ namespace EvolutionHelper.Shared
         public string Character { get; set; }
         /// <summary>The stage's name, as the game shows it ("Mad Forest").</summary>
         public string Stage { get; set; }
+        /// <summary>The game's id for the stage ("BONEZONE"); null from older mods.</summary>
+        public string StageId { get; set; }
         public List<HeldItem> Held { get; set; } = new List<HeldItem>();
         /// <summary>How many weapons / passives the character can carry (0 = unknown, e.g. an older mod).</summary>
         public int MaxWeapons { get; set; }

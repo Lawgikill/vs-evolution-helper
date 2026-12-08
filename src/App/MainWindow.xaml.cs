@@ -17,6 +17,7 @@ namespace VSEvolutionHelper
             RestorePlacement();
 
             Live.Attach(app);
+            PrioritiesTab.Attach(app);
             Grimoire.Attach(app);
             UnlocksTab.Attach(app);
             BanishedTab.Attach(app);

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Input;
 using VSEvolutionHelper.Core;
 
@@ -7,11 +8,13 @@ namespace VSEvolutionHelper.UI
 {
     /// <summary>
     /// The player's priority picks (items and evolutions to always take), kept in the settings file so the mod can
-    /// read them too. Changes save right away and raise <see cref="Changed"/> (on the UI thread).
+    /// read them too: the default list, and stage profiles that replace it on their stage. Changes save right away and
+    /// raise <see cref="Changed"/> (on the UI thread).
     /// </summary>
     public static class PriorityStore
     {
         private static Settings _settings;
+        private static string _stage;
 
         internal static event Action Changed;
 
@@ -19,36 +22,88 @@ namespace VSEvolutionHelper.UI
         {
             _settings = settings;
             if (_settings.Priorities == null) _settings.Priorities = new List<string>();
+            if (_settings.StageProfiles == null) _settings.StageProfiles = new Dictionary<string, List<string>>();
+            foreach (var key in new List<string>(_settings.StageProfiles.Keys))
+                if (_settings.StageProfiles[key] == null) _settings.StageProfiles[key] = new List<string>();
         }
 
-        internal static IReadOnlyList<string> Ids => _settings?.Priorities ?? (IReadOnlyList<string>)new string[0];
+        /// <summary>The stage being played (its id), or null outside a run. Picks which list is in use.</summary>
+        internal static void SetStage(string stageId)
+        {
+            if (stageId == _stage) return;
+            var before = ActiveProfile;
+            _stage = stageId;
+            if (ActiveProfile != before) Changed?.Invoke();
+        }
 
-        internal static bool IsPriority(string id) => id != null && _settings?.Priorities != null && _settings.Priorities.Contains(id);
+        /// <summary>The stage profile in use right now (a stage id), or null for the default picks.</summary>
+        internal static string ActiveProfile => _stage != null && _settings?.StageProfiles != null && _settings.StageProfiles.ContainsKey(_stage) ? _stage : null;
+
+        /// <summary>Stage ids with a profile of their own.</summary>
+        internal static IReadOnlyList<string> Profiles => _settings?.StageProfiles == null ? new string[0] : new List<string>(_settings.StageProfiles.Keys);
+
+        /// <summary>The picks in use right now: the current stage's profile, else the default ones.</summary>
+        internal static IReadOnlyList<string> Ids => IdsOf(ActiveProfile);
+
+        /// <summary>The picks of a stage profile, or the default ones for null.</summary>
+        internal static IReadOnlyList<string> IdsOf(string profile) => List(profile) ?? (IReadOnlyList<string>)new string[0];
+
+        internal static bool IsPriority(string id) => id != null && Ids.Contains(id);
+
+        private static List<string> List(string profile)
+        {
+            if (_settings == null) return null;
+            if (profile == null) return _settings.Priorities;
+            return _settings.StageProfiles.TryGetValue(profile, out var list) ? list : null;
+        }
 
         internal static void Toggle(string id)
         {
-            if (id == null || _settings == null) return;
-            if (!_settings.Priorities.Remove(id)) _settings.Priorities.Add(id);
-            Save();
+            var list = List(ActiveProfile);
+            if (id == null || list == null) return;
+            if (!list.Remove(id)) list.Add(id);
+            Save(ActiveProfile);
         }
 
-        internal static void Add(string id)
+        internal static void Add(string id) => Add(ActiveProfile, id);
+        internal static void Remove(string id) => Remove(ActiveProfile, id);
+
+        internal static void Add(string profile, string id)
         {
-            if (id == null || _settings == null || _settings.Priorities.Contains(id)) return;
-            _settings.Priorities.Add(id);
-            Save();
+            var list = List(profile);
+            if (id == null || list == null || list.Contains(id)) return;
+            list.Add(id);
+            Save(profile);
         }
 
-        internal static void Remove(string id)
+        internal static void Remove(string profile, string id)
         {
-            if (id == null || _settings == null || !_settings.Priorities.Remove(id)) return;
-            Save();
+            var list = List(profile);
+            if (id == null || list == null || !list.Remove(id)) return;
+            Save(profile);
         }
 
-        private static void Save()
+        /// <summary>A new profile for a stage, starting as a copy of the default picks.</summary>
+        internal static void CreateProfile(string stageId)
+        {
+            if (_settings == null || string.IsNullOrEmpty(stageId) || _settings.StageProfiles.ContainsKey(stageId)) return;
+            _settings.StageProfiles[stageId] = new List<string>(_settings.Priorities);
+            Save(stageId);
+        }
+
+        internal static void DeleteProfile(string stageId)
+        {
+            if (_settings == null || stageId == null || !_settings.StageProfiles.Remove(stageId)) return;
+            _settings.Save();
+            Log.Info($"Priority picks: removed the {stageId} profile");
+            Changed?.Invoke();
+        }
+
+        private static void Save(string profile)
         {
             _settings.Save();
-            Log.Info("Priority picks: " + (_settings.Priorities.Count == 0 ? "none" : string.Join(", ", _settings.Priorities)));
+            var list = List(profile);
+            Log.Info("Priority picks" + (profile != null ? $" ({profile} profile)" : "") + ": " + (list == null || list.Count == 0 ? "none" : string.Join(", ", list)));
             Changed?.Invoke();
         }
 

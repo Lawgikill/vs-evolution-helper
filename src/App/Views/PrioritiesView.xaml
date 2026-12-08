@@ -1,0 +1,35 @@
+<UserControl x:Class="VSEvolutionHelper.Views.PrioritiesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:v="clr-namespace:VSEvolutionHelper.Views">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="14,6,14,14">
+            <TextBlock Text="PRIORITY PICKS" Style="{StaticResource SectionHeader}" Margin="0,16,0,2" />
+            <TextBlock Foreground="{StaticResource Muted}" TextWrapping="Wrap" Margin="0,0,0,4"
+                       Text="Items you always want: their level-up cards light up gold in the game whenever they show up, and for an evolution its ingredients light up until you've made it. Give a stage a profile of its own and, on that stage, its picks replace your default ones. The mod picks the profile when a run starts, also when this app is closed." />
+
+            <DockPanel Margin="0,16,0,2">
+                <Border x:Name="DefaultInUse" DockPanel.Dock="Right" Background="{StaticResource Gold}" CornerRadius="3" Padding="6,0" VerticalAlignment="Center"
+                        Visibility="Collapsed" ToolTip="The picks of the run you're playing">
+                    <TextBlock Text="IN USE NOW" Foreground="{StaticResource Dark}" FontWeight="Bold" FontSize="10" />
+                </Border>
+                <TextBlock Text="DEFAULT" Style="{StaticResource SectionHeader}" Margin="0" VerticalAlignment="Center" />
+            </DockPanel>
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="On every stage without a profile of its own." />
+            <v:PriorityEditor x:Name="DefaultPicks" />
+
+            <StackPanel x:Name="ProfilePanels" />
+
+            <TextBlock Text="ADD A STAGE PROFILE" Style="{StaticResource SectionHeader}" Margin="0,22,0,2" />
+            <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,0,0,6"
+                       Text="A new profile starts as a copy of your default picks: then swap out what you want on that stage." />
+            <StackPanel Orientation="Horizontal">
+                <ComboBox x:Name="StageChoice" Width="240" VerticalAlignment="Center" DisplayMemberPath="Value" SelectionChanged="StageChoice_SelectionChanged" />
+                <Button x:Name="AddProfile" Content="Add profile" Margin="8,0,0,0" Click="AddProfile_Click" IsEnabled="False" />
+            </StackPanel>
+            <TextBlock x:Name="NoStages" Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0" Visibility="Collapsed"
+                       Text="Start the game once with the mod so this app knows your stages." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

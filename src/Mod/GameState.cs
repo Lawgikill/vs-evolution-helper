@@ -63,6 +63,7 @@ namespace EvolutionHelper
             state.MaxPassives = limits.Passives;
             state.Character = CharacterName(player);
             state.Stage = StageName(gm);
+            state.StageId = StageId(gm);
             try { state.FloorItems = FloorItems.Read(gm, player); } catch (Exception ex) { CardAnnotator.LogOnce("Reading the stage's floor items failed: " + ex.Message); }
             state.LevelUpOpen = gm.IsLevelUpPageOpen;
             if (state.LevelUpOpen) state.Offered = CardAnnotator.OfferedIds();
@@ -91,6 +92,17 @@ namespace EvolutionHelper
                 .With(idx, extra)
                 .Without(idx, shut)
                 .WithRoom(idx, held, FloorItems.CurrentIds, limits);
+        }
+
+        /// <summary>The game's id for the stage being played ("BONEZONE"), or null outside a run.</summary>
+        public static string StageId(Il2CppVampireSurvivors.Framework.GameManager gm)
+        {
+            try
+            {
+                var stage = gm?.Stage;
+                return stage == null ? null : stage.StageType.ToString();
+            }
+            catch { return null; }
         }
 
         private static string StageName(Il2CppVampireSurvivors.Framework.GameManager gm)

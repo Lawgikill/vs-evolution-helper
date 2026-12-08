@@ -53,6 +53,8 @@ namespace VSEvolutionHelper
             if (args.GameDir != null) settings.GamePathOverride = args.GameDir;
             if (args.SnapshotDir == null) RememberLocation(settings);
             var session = new Session(Dispatcher);
+            // The stage being played picks which priority picks are in use (a stage profile, or the default ones).
+            session.Changed += change => UI.PriorityStore.SetStage(session.InRun ? session.State.StageId : null);
             var controller = new AppController(settings, session) { OpenedWithGame = withGame };
             if (args.CheckEverySeconds.HasValue) controller.UpdateInterval = TimeSpan.FromSeconds(args.CheckEverySeconds.Value);
             if (args.Updated) controller.SetBanner($"Updated to version {BuildInfo.Version}.");

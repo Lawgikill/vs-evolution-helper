@@ -36,6 +36,9 @@
             <TabItem Header="Live" x:Name="LiveTab">
                 <v:LiveView x:Name="Live" />
             </TabItem>
+            <TabItem Header="Priorities">
+                <v:PrioritiesView x:Name="PrioritiesTab" />
+            </TabItem>
             <TabItem Header="Grimoire">
                 <v:GrimoireView x:Name="Grimoire" />
             </TabItem>

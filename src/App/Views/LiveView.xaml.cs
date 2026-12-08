@@ -21,13 +21,14 @@ namespace VSEvolutionHelper.Views
         public LiveView()
         {
             InitializeComponent();
-            PriorityList.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(PriorityRemove_Click));
-            PriorityMatches.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler(PriorityMatch_Click));
+            Picks.FollowActive = true;
+            Picks.ShowReach = true;
         }
 
         internal void Attach(AppController app)
         {
             _app = app;
+            Picks.Attach(app);
             app.Session.Changed += change => { if ((change & (SessionChange.State | SessionChange.Catalog | SessionChange.Connection)) != 0) Render(); };
             app.Changed += () => { if (!_app.Session.Connected) Render(); };
             PriorityStore.Changed += Render;
@@ -245,127 +246,29 @@ namespace VSEvolutionHelper.Views
 
         // ---- Priority picks ----
 
-        /// <summary>Weapons, then passives, then evolutions (and unions), each alphabetical; in the standard chip width.</summary>
+        /// <summary>The picks in use (a stage profile in a run on that stage, else the default ones), and which they are.</summary>
         private void RenderPriorities()
         {
-            var idx = _app.Session.Index;
-            PriorityList.ItemsSource = PriorityStore.Ids
-                .Select(id => new PriorityItemVM
-                {
-                    Id = id,
-                    Name = idx?.NameOf(id) ?? EvolutionHelper.Shared.CatalogIndex.Prettify(id),
-                    Icon = IconStore.For(id),
-                    Width = Vm.ChipWidth,
-                })
-                .OrderBy(p => PriorityRank(idx, p.Id))
-                .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
-                .Select(p =>
-                {
-                    if (RunSlots.OutOfReach.TryGetValue(p.Id, out var why))
-                    {
-                        // Can't be made anymore this run: faded and struck through, and its ingredients no longer light up.
-                        p.ToolTip = Vm.ItemTip(idx, p.Id, "Out of reach this run: " + why);
-                        p.Opacity = 0.45;
-                        p.Decorations = TextDecorations.Strikethrough;
-                    }
-                    else
-                        p.ToolTip = Vm.ItemTip(idx, p.Id); // how it lights up: the text above the list
-                    return p;
-                })
-                .ToList();
-        }
-
-        private static int PriorityRank(EvolutionHelper.Shared.CatalogIndex idx, string id)
-        {
-            var item = idx?.Item(id);
-            if (item == null) return idx != null && idx.IsResult(id) ? 2 : 3; // unknown: last
-            if (item.Evolved || idx.IsResult(id)) return 2;
-            return item.Passive ? 1 : 0;
-        }
-
-        private List<PriorityItemVM> Matches(string query)
-        {
-            var idx = _app.Session.Index;
-            if (idx == null || query.Length == 0) return new List<PriorityItemVM>();
-            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            return idx.Catalog.Items
-                .Where(i => !PriorityStore.IsPriority(i.Id) && !string.IsNullOrWhiteSpace(i.Name) && i.Name.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
-                .OrderBy(i => i.Name.StartsWith(query, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
-                .ThenBy(i => i.Hidden)
-                .ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase)
-                .Where(i => seen.Add(i.Name))
-                .Take(8)
-                .Select(i => new PriorityItemVM
-                {
-                    Id = i.Id,
-                    Name = i.Name,
-                    Icon = IconStore.For(i.Id),
-                    ToolTip = Vm.ItemTip(idx, i.Id),
-                    Kind = i.Evolved ? (idx.IsResult(i.Id) ? idx.KindOf(idx.RecipesProducing(i.Id)[0]) : "Evolution") : i.Passive ? "Passive" : "Weapon",
-                })
-                .ToList();
-        }
-
-        private void PriorityAdd_TextChanged(object sender, TextChangedEventArgs e)
-        {
-            var query = (PriorityAdd.Text ?? "").Trim();
-            PriorityAddHint.Visibility = PriorityAdd.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-            var matches = Matches(query);
-            PriorityMatches.ItemsSource = matches;
-            PriorityPopup.IsOpen = matches.Count > 0;
-        }
-
-        private void PriorityAdd_PreviewKeyDown(object sender, KeyEventArgs e)
-        {
-            var matches = PriorityMatches.ItemsSource as List<PriorityItemVM>;
-            if (e.Key == Key.Enter && matches != null && matches.Count > 0) { AddPriority(matches[0].Id); e.Handled = true; }
-            else if (e.Key == Key.Escape) { PriorityPopup.IsOpen = false; e.Handled = true; }
-            else if (e.Key == Key.Down && PriorityPopup.IsOpen)
+            Picks.Render();
+            var profile = PriorityStore.ActiveProfile;
+            var state = _app.Session.InRun ? _app.Session.State : null;
+            if (profile != null)
             {
-                PriorityMatches.UpdateLayout();
-                if (PriorityMatches.ItemContainerGenerator.ContainerFromIndex(0) is DependencyObject first)
-                {
-                    var button = FindChild<Button>(first);
-                    button?.Focus();
-                }
-                e.Handled = true;
+                var stage = StageProfiles.Name(_app.Session, profile);
+                PriorityHeader.Text = "PRIORITY PICKS  ·  " + stage.ToUpperInvariant();
+                ProfileNote.Text = $"Using your profile for {stage}: changes here go to it. Manage stage profiles in the Priorities tab.";
+                ProfileNote.Foreground = (Brush)FindResource("Gold");
+                ProfileNote.Visibility = Visibility.Visible;
             }
-        }
-
-        // While the suggestions are open they hold the mouse, so a click on the box's ✕ would only close them.
-        private void PriorityBox_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            if (PriorityPopup.IsOpen && TextBoxClear.ClearIfOver(PriorityAdd, e)) e.Handled = true;
-        }
-
-        private void PriorityMatch_Click(object sender, RoutedEventArgs e)
-        {
-            if ((e.OriginalSource as Button)?.Tag is string id) AddPriority(id);
-        }
-
-        private void PriorityRemove_Click(object sender, RoutedEventArgs e)
-        {
-            if ((e.OriginalSource as Button)?.Tag is string id) PriorityStore.Remove(id);
-        }
-
-        private void AddPriority(string id)
-        {
-            PriorityStore.Add(id);
-            PriorityAdd.Text = "";
-            PriorityPopup.IsOpen = false;
-            PriorityAdd.Focus();
-        }
-
-        private static T FindChild<T>(DependencyObject parent) where T : DependencyObject
-        {
-            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+            else
             {
-                var child = VisualTreeHelper.GetChild(parent, i);
-                if (child is T match) return match;
-                var deeper = FindChild<T>(child);
-                if (deeper != null) return deeper;
+                PriorityHeader.Text = "PRIORITY PICKS";
+                ProfileNote.Text = state != null && !string.IsNullOrEmpty(state.Stage)
+                    ? $"Your default picks: {state.Stage} has no profile of its own. Stage profiles are in the Priorities tab."
+                    : "";
+                ProfileNote.Foreground = (Brush)FindResource("Muted");
+                ProfileNote.Visibility = ProfileNote.Text.Length > 0 && PriorityStore.Profiles.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             }
-            return null;
         }
 
         private void ShowStatus(string title, string text)
