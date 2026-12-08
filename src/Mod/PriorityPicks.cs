@@ -25,6 +25,14 @@ namespace EvolutionHelper
         private static string _stage;
 
         public static HashSet<string> Ids { get; private set; } = new HashSet<string>();
+        /// <summary>Every pick in any list: the default ones and all stage profiles (in that order).</summary>
+        public static List<string> AllIds()
+        {
+            var all = new List<string>(_default);
+            foreach (var p in _profiles.Values) foreach (var id in p) if (!all.Contains(id)) all.Add(id);
+            return all;
+        }
+
         /// <summary>Bumped whenever <see cref="Ids"/> changes.</summary>
         public static int Version { get; private set; }
 

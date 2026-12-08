@@ -32,6 +32,19 @@
             </DockPanel>
         </Border>
 
+        <!-- Sealed items: the selected character's starting weapon, priority picks that can't be had -->
+        <Border x:Name="SealedBanner" DockPanel.Dock="Top" Background="#26FF5A5A" BorderBrush="#FFFF6A6A" BorderThickness="0,0,0,1"
+                Padding="14,8" Visibility="Collapsed">
+            <DockPanel>
+                <Button x:Name="SealedClose" DockPanel.Dock="Right" Content="✕" Click="SealedClose_Click" Margin="8,0,0,0" Padding="8,4"
+                        VerticalAlignment="Top" ToolTip="Hide until something else gets sealed" />
+                <StackPanel>
+                    <TextBlock Text="SEALED IN YOUR COLLECTION" Foreground="#FFFF6A6A" FontWeight="Bold" FontSize="11" />
+                    <TextBlock x:Name="SealedText" TextWrapping="Wrap" Margin="0,2,0,0" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
         <TabControl x:Name="Tabs">
             <TabItem Header="Live" x:Name="LiveTab">
                 <v:LiveView x:Name="Live" />

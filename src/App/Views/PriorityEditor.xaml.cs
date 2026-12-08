@@ -56,7 +56,18 @@ namespace VSEvolutionHelper.Views
                 .ThenBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase)
                 .Select(p =>
                 {
-                    if (ShowReach && RunSlots.OutOfReach.TryGetValue(p.Id, out var why))
+                    var sealedBy = SealedNotes.Blocking(_app.Session, p.Id);
+                    if (sealedBy.Count > 0)
+                    {
+                        // Sealed in the Collection: it never comes up until you unseal it.
+                        var what = sealedBy.Count == 1 && sealedBy[0] == p.Id ? "Sealed in your Collection: it never comes up"
+                            : "Can't be made: " + string.Join(", ", sealedBy.Select(s => idx?.NameOf(s) ?? CatalogIndex.Prettify(s))) + (sealedBy.Count == 1 ? " is" : " are") + " sealed in your Collection";
+                        p.ToolTip = Vm.ItemTip(idx, p.Id, what);
+                        p.Opacity = 0.6;
+                        p.Decorations = TextDecorations.Strikethrough;
+                        p.BorderBrush = Palette.Red;
+                    }
+                    else if (ShowReach && RunSlots.OutOfReach.TryGetValue(p.Id, out var why))
                     {
                         // Can't be made anymore this run: faded and struck through, and its ingredients no longer light up.
                         p.ToolTip = Vm.ItemTip(idx, p.Id, "Out of reach this run: " + why);

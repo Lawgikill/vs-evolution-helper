@@ -552,7 +552,7 @@
     <!-- A priority pick on the Live tab: the standard chip's size and padding (ChipTemplate), gold, with a remove button -->
     <DataTemplate x:Key="PriorityChipTemplate">
         <!-- Faded and struck through when it can't be made anymore this run (no slot left for an ingredient) -->
-        <Border Background="#26FFD24A" BorderBrush="{StaticResource Gold}" BorderThickness="1" CornerRadius="3" Padding="4,1,0,1" Margin="0,2,6,2"
+        <Border Background="#26FFD24A" BorderBrush="{Binding BorderBrush}" BorderThickness="1" CornerRadius="3" Padding="4,1,0,1" Margin="0,2,6,2"
                 Width="{Binding Width}" ToolTip="{Binding ToolTip}" Opacity="{Binding Opacity}">
             <DockPanel>
                 <Button DockPanel.Dock="Right" Content="✕" Tag="{Binding Id}" Padding="3,0" Margin="0" Background="Transparent" BorderBrush="Transparent"

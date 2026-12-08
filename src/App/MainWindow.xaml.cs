@@ -24,7 +24,12 @@ namespace VSEvolutionHelper
             MinimapTab.Attach(app);
             Setup.Attach(app);
             app.Changed += RenderHeader;
-            app.Session.Changed += _ => RenderHeader();
+            app.Session.Changed += change =>
+            {
+                RenderHeader();
+                if ((change & (SessionChange.Unlocks | SessionChange.Catalog)) != 0) RenderSealed();
+            };
+            UI.PriorityStore.Changed += RenderSealed;
             app.UpdateFound += ShowUpdateDialog;
             Loaded += (s, e) =>
             {
@@ -33,6 +38,24 @@ namespace VSEvolutionHelper
             };
             Closing += OnClosing;
             RenderHeader();
+            RenderSealed();
+        }
+
+        private string _sealedText, _sealedHidden;
+
+        /// <summary>The sealed-items warning, unless hidden (it comes back when it says something else).</summary>
+        private void RenderSealed()
+        {
+            var lines = UI.SealedNotes.Lines(_app.Session);
+            _sealedText = lines.Count == 0 ? null : string.Join(Environment.NewLine, lines);
+            SealedText.Text = _sealedText ?? "";
+            SealedBanner.Visibility = _sealedText != null && _sealedText != _sealedHidden ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private void SealedClose_Click(object sender, RoutedEventArgs e)
+        {
+            _sealedHidden = _sealedText;
+            RenderSealed();
         }
 
         internal void SelectTab(int index) => Tabs.SelectedIndex = index;

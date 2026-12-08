@@ -69,14 +69,15 @@ namespace EvolutionHelper
                 Minimap.Tick(_inRun);
                 Minimap.SaveIfChanged();
                 QuickPause.Tick();
+                SealedWarnings.Tick();
 
                 float now = Time.unscaledTime;
                 if (now >= _nextState)
                 {
                     _nextState = now + StateSeconds;
                     var state = GameState.Capture();
-                    if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); BanishTracker.NewRun(state); } // refresh for this run
-                    if (!state.InRun && _inRun) { UnlockGuideBuilder.ProgressSoon(); BanishTracker.EndRun(); } // a run just ended: unlocks may have changed
+                    if (state.InRun && !_inRun) { CatalogBuilder.OnDataChanged(Il2CppVampireSurvivors.Framework.GM.Core?.DataManager); Unlocks.NewRun(); BanishTracker.NewRun(state); SealedWarnings.OnRunStart(); } // refresh for this run
+                    if (!state.InRun && _inRun) { UnlockGuideBuilder.ProgressSoon(); BanishTracker.EndRun(); SealedWarnings.OnRunEnd(); } // a run just ended: unlocks may have changed
                     if (state.InRun) BanishTracker.Tick(state);
                     _inRun = state.InRun;
                     Bridge.PublishState(state);
@@ -95,6 +96,7 @@ namespace EvolutionHelper
             SelectionAnnotator.LateUpdate();
             MerchantAnnotator.LateUpdate();
             try { CardHighlight.Pulse(); } catch (Exception ex) { CardAnnotator.LogOnce("Card highlight failed: " + ex.Message); }
+            try { SealedWarnings.LateUpdate(); } catch (Exception ex) { CardAnnotator.LogOnce("Sealed note failed: " + ex.Message); }
             try { Screens.UpdateNote(); } catch (Exception ex) { CardAnnotator.LogOnce("Companion note failed: " + ex.Message); }
         }
 
@@ -117,7 +119,7 @@ namespace EvolutionHelper
                     if (e.type == EventType.KeyDown && !_pauseKeyDown) { _pauseKeyDown = true; if (_inRun) QuickPause.Toggle(); }
                     else if (e.type == EventType.KeyUp) _pauseKeyDown = false;
                 }
-                if (e.type == EventType.Repaint) QuickPause.Draw();
+                if (e.type == EventType.Repaint) { QuickPause.Draw(); SealedWarnings.Draw(); }
             }
             catch (Exception ex)
             {

@@ -123,6 +123,8 @@ namespace VSEvolutionHelper.UI
         /// <summary>Faded and struck through when it can't be made anymore this run.</summary>
         public double Opacity { get; set; } = 1.0;
         public System.Windows.TextDecorationCollection Decorations { get; set; }
+        /// <summary>Gold; red when sealed items keep you from getting it.</summary>
+        public System.Windows.Media.Brush BorderBrush { get; set; } = Palette.Gold;
     }
 
     /// <summary>

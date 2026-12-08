@@ -92,6 +92,19 @@ namespace EvolutionHelper
 
         public static void NewRun() => _loggedPool = false;
 
+        /// <summary>Items the player sealed in the Collection (not DLC content switched off); empty if the save isn't available.</summary>
+        public static HashSet<string> SealedByPlayer()
+        {
+            var result = new HashSet<string>();
+            try
+            {
+                var list = Options?.Config?.SealedWeapons;
+                if (list != null) for (int i = 0; i < list.Count; i++) result.Add(list[i].ToString());
+            }
+            catch { }
+            return result;
+        }
+
         /// <summary>Sealed items (incl. DLC content switched off); empty if the save isn't available.</summary>
         public static HashSet<string> Sealed()
         {

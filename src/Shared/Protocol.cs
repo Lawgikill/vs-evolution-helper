@@ -378,6 +378,8 @@ namespace EvolutionHelper.Shared
         /// <summary>Lifetime totals per enemy type and per pickup.</summary>
         public Dictionary<string, int> Kills { get; set; } = new Dictionary<string, int>();
         public Dictionary<string, int> Pickups { get; set; } = new Dictionary<string, int>();
+        /// <summary>Weapons and passives sealed in the Collection (not DLC content switched off); null from older mods.</summary>
+        public List<string> Sealed { get; set; }
         /// <summary>What the character and stage screens last had selected.</summary>
         public string SelectedCharacter { get; set; }
         public string SelectedStage { get; set; }

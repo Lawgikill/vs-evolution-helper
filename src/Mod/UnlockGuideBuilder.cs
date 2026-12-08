@@ -267,6 +267,7 @@ namespace EvolutionHelper
                 CollectedWeapons = L(cfg.CollectedWeapons),
                 CollectedItems = L(cfg.CollectedItems),
                 OpenedCoffins = L(cfg.OpenedCoffins),
+                Sealed = L(cfg.SealedWeapons),
                 SelectedCharacter = cfg.SelectedCharacter.ToString(),
                 SelectedStage = cfg.SelectedStage.ToString(),
             };

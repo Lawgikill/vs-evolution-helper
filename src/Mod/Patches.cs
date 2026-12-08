@@ -34,6 +34,13 @@ namespace EvolutionHelper
             Hook(harmony, typeof(PlayerOptions), nameof(PlayerOptions.UnlockWeapon), nameof(Options_Postfix), new[] { typeof(WeaponType), typeof(PlayerOptionsData) });
             // Banishes, for the companion's Banished tab.
             Hook(harmony, typeof(Il2CppVampireSurvivors.Framework.LevelUpFactory), nameof(Il2CppVampireSurvivors.Framework.LevelUpFactory.Banish), nameof(Banish_Postfix));
+
+            // Character selection: the character shown in the info panel (for the sealed starting weapon warning).
+            var panel = typeof(Il2CppVampireSurvivors.UI.CharacterSelectInfoPanel);
+            var data = typeof(Il2CppVampireSurvivors.Data.Characters.CharacterData);
+            Hook(harmony, panel, nameof(Il2CppVampireSurvivors.UI.CharacterSelectInfoPanel.SetWeaponIconSprite), nameof(CharacterShown_Postfix), new[] { typeof(DataManager), data });
+            Hook(harmony, panel, nameof(Il2CppVampireSurvivors.UI.CharacterSelectInfoPanel.SetWeaponIconSprite), nameof(CharacterShown_Postfix),
+                new[] { typeof(DataManager), data, typeof(Il2CppVampireSurvivors.Data.Characters.Skin) });
         }
 
         private static void Hook(HarmonyLib.Harmony harmony, Type type, string method, string postfix, Type[] parameters = null)
@@ -86,6 +93,12 @@ namespace EvolutionHelper
         private static void Options_Postfix(PlayerOptions __instance)
         {
             try { Unlocks.OnOptions(__instance); } catch { }
+        }
+
+        private static void CharacterShown_Postfix(Il2CppVampireSurvivors.UI.CharacterSelectInfoPanel __instance, Il2CppVampireSurvivors.Data.Characters.CharacterData characterData)
+        {
+            try { SealedWarnings.OnCharacterShown(__instance, characterData); }
+            catch (Exception ex) { CardAnnotator.LogOnce("Character panel note failed: " + ex.Message); }
         }
 
         private static void Banish_Postfix(WeaponType t)
